@@ -1,0 +1,4 @@
+User-agent: *
+Allow: /
+
+Sitemap: https://uokunoku-hub.github.io/waiwai-room/sitemap.xml

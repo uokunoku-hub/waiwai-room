@@ -1,0 +1,405 @@
+<!doctype html>
+<html lang="ja"><head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<title>陣取りバトル｜ワイワイルーム</title>
+<meta name="description" content="自分のコマを動かしてマスを自分の色にぬり、60秒で一番広い陣地を取った人が勝ちのオンライン対戦ゲーム。2〜6人で遊べて、iPad・スマホ対応、無料です。">
+<meta name="theme-color" content="#eef1fb">
+<meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes">
+<link rel="icon" href="../../icon.svg" type="image/svg+xml"><link rel="apple-touch-icon" href="../../apple-touch-icon.png"><link rel="manifest" href="../../manifest.webmanifest">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Mochiy+Pop+One&family=Zen+Kaku+Gothic+New:wght@400;700&display=swap">
+<link rel="stylesheet" href="../../shared/ui.css?v=2">
+<style>
+#game { position: fixed; inset: 0; display: flex; flex-direction: column; gap: 8px; overflow: hidden; touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none;
+  padding: calc(8px + env(safe-area-inset-top, 0px)) max(10px, env(safe-area-inset-right, 0px)) calc(8px + env(safe-area-inset-bottom, 0px)) max(10px, env(safe-area-inset-left, 0px)); }
+.jt-hud { display: flex; align-items: center; gap: 12px; background: var(--card); border-radius: 14px; padding: 6px 12px; box-shadow: 0 1px 0 var(--line); flex: none; }
+.jt-timer { font-family: var(--font-display); font-size: 26px; min-width: 70px; text-align: center; font-variant-numeric: tabular-nums; line-height: 1.2; }
+.jt-timer.warn { color: var(--hot); }
+.jt-bar { flex: 1; height: 22px; border-radius: 999px; background: #f0f2fa; overflow: hidden; display: flex; min-width: 60px; }
+.jt-bar span { display: block; height: 100%; transition: width .3s ease; }
+.jt-me { font-weight: 700; font-size: 14px; white-space: nowrap; display: flex; align-items: center; gap: 6px; }
+.jt-me i { width: 18px; height: 18px; border-radius: 50%; display: block; }
+.jt-me b { font-family: var(--font-display); font-weight: 400; font-size: 20px; }
+.jt-field { flex: 1; min-height: 0; display: grid; place-items: center; position: relative; }
+#jtCanvas { display: block; border-radius: 14px; box-shadow: 0 1px 0 var(--line), 0 10px 30px rgba(27,31,58,.10); background: #fff; }
+.jt-msg { position: absolute; inset: 0; display: grid; place-items: center; pointer-events: none; }
+.jt-msg span { font-family: var(--font-display); font-size: clamp(48px, 14vw, 120px); color: #fff; -webkit-text-stroke: 3px var(--ink); paint-order: stroke fill; text-shadow: 0 6px 0 rgba(27,31,58,.25); animation: jtPop .5s cubic-bezier(.2,1.6,.4,1); }
+@keyframes jtPop { from { transform: scale(.3); opacity: 0; } to { transform: scale(1); opacity: 1; } }
+.jt-help { text-align: center; font-size: 13px; color: var(--muted); flex: none; line-height: 1.4; }
+.jt-stick { position: fixed; width: 120px; height: 120px; margin: -60px 0 0 -60px; border-radius: 50%; background: rgba(27,31,58,.10); border: 3px solid rgba(27,31,58,.18); pointer-events: none; z-index: 4; }
+.jt-stick i { position: absolute; left: 50%; top: 50%; width: 52px; height: 52px; margin: -26px 0 0 -26px; border-radius: 50%; background: rgba(27,31,58,.35); }
+.jt-result { position: fixed; inset: 0; overflow: auto; z-index: 5; background: rgba(238,241,251,.94); padding: calc(16px + env(safe-area-inset-top, 0px)) 16px calc(24px + env(safe-area-inset-bottom, 0px)); touch-action: auto; user-select: text; }
+.jt-result .card { max-width: 560px; margin: 0 auto; }
+.jt-rank { display: grid; gap: 10px; }
+.jt-r { display: grid; grid-template-columns: 34px minmax(0, 1fr) auto; gap: 4px 10px; align-items: center; }
+.jt-r .no { font-family: var(--font-display); font-size: 22px; text-align: center; grid-row: span 2; }
+.jt-r .nm { font-weight: 700; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.jt-r .pc { font-family: var(--font-display); font-size: 20px; text-align: right; }
+.jt-r .track { grid-column: 2 / 4; height: 18px; border-radius: 999px; background: #f0f2fa; overflow: hidden; }
+.jt-r .fill { height: 100%; border-radius: 999px; width: 0; transition: width 1s cubic-bezier(.2,.8,.2,1); }
+.jt-r.win .no { color: #c98a00; }
+@media (max-width: 560px) { .jt-timer { font-size: 22px; min-width: 56px; } .jt-me b { font-size: 17px; } }
+</style>
+</head><body>
+<div class="wrap" id="lobbyWrap"><div class="topbar"><a class="home" href="../../">← ワイワイルーム</a></div><div id="lobby"></div></div>
+<div id="game" hidden>
+  <div class="jt-hud">
+    <div class="jt-timer" id="jtTimer">60</div>
+    <div class="jt-bar" id="jtBar" aria-hidden="true"></div>
+    <div class="jt-me" id="jtMe"></div>
+  </div>
+  <div class="jt-field" id="jtField">
+    <canvas id="jtCanvas" aria-label="陣取りフィールド"></canvas>
+    <div class="jt-msg" id="jtMsg"></div>
+  </div>
+  <div class="jt-help" id="jtHelp">画面のどこかをドラッグして移動（パソコンは矢印キー / WASD）。ほかの人にぶつかると弾き飛ばされます！</div>
+  <div class="jt-stick" id="jtStick" hidden><i id="jtKnob"></i></div>
+  <div class="jt-result" id="jtResult" hidden></div>
+</div>
+<script src="../../shared/config.js?v=2"></script><script src="../../shared/net.js?v=2"></script><script src="../../shared/lobby.js?v=2"></script>
+<script>
+(function () {
+'use strict';
+const GW = 32, GH = 20, N = GW * GH;
+const ROUND_MS = 60000, COUNT_MS = 4000;
+const SPEED = 6.5;          // cells per second
+const LIVE_MS = 75;         // ~13 Hz
+const FLUSH_MS = 120;
+const R = 0.42;             // token radius (cells)
+const esc = Lobby.esc;
+const $ = id => document.getElementById(id);
+
+let room = null, lobby = null, st = null, offs = [], timers = [];
+let live = {};
+
+Lobby.mount({
+  el: $('lobby'), game: 'jintori', title: '陣取りバトル',
+  lead: '自分のコマを走らせて、通ったマスを自分の色にぬりかえよう。60 秒後にいちばん広くぬった人の勝ち！',
+  rules: [
+    '通ったマスが自分の色になります。ほかの人の色もぬりかえられます',
+    'スマホ・iPad は画面をドラッグ、パソコンは矢印キーか WASD で移動',
+    'ほかの人のコマにぶつかると、おたがいに弾き飛ばされます',
+    '60 秒で陣地がいちばん広い人が優勝！',
+  ],
+  min: 2, max: 6,
+  async setup(r) { await r.setState(newRound(r, 1)); },
+  onStart, onStop,
+});
+
+function newRound(r, round) {
+  const ids = r.playerIds().slice(0, 6);
+  const roster = {};
+  const used = new Set();
+  ids.forEach((u, i) => {
+    // players can end up with the same color if they joined at the same moment; territory colors must differ
+    let c = r.players[u].color;
+    if (used.has(c)) c = Net.COLORS.find(x => !used.has(x) && !ids.some(v => r.players[v].color === x)) || Net.COLORS.find(x => !used.has(x)) || c;
+    used.add(c);
+    roster[u] = { s: i, c, n: r.players[u].name };
+  });
+  const startAt = r.now() + COUNT_MS;
+  return { phase: 'play', round, startAt, endAt: startAt + ROUND_MS, roster };
+}
+const SPAWN = [[2.5, 2.5], [GW - 2.5, GH - 2.5], [GW - 2.5, 2.5], [2.5, GH - 2.5], [GW / 2, 2.5], [GW / 2, GH - 2.5]];
+
+// ---------------- local player ----------------
+const me = { x: 0, y: 0, vx: 0, vy: 0, kx: 0, ky: 0, stunUntil: 0, cell: -1, slot: -1, round: -1, bumpCool: 0 };
+const pendingClaims = new Map(); // idx -> slot (not yet written)
+const recent = new Map();        // idx -> {s, t} own claims written recently (optimistic display)
+let lastLiveSent = 0, liveSig = '';
+const input = { x: 0, y: 0 };
+const keys = new Set();
+
+function onStart(r, l) {
+  room = r; lobby = l; st = r.state; me.round = -1;
+  $('lobbyWrap').hidden = true; $('game').hidden = false; $('jtResult').hidden = true;
+  offs.push(r.onState(s => { st = s; onState(); }));
+  offs.push(r.onLive(v => { live = v || {}; }));
+  offs.push(r.onPlayers(() => {}));
+  timers.push(setInterval(hostTick, 250), setInterval(flushClaims, FLUSH_MS), setInterval(sendLive, LIVE_MS), setInterval(hud, 200));
+  fit();
+  if (!raf) raf = requestAnimationFrame(frame);
+}
+function onStop() {
+  offs.forEach(f => f()); offs = []; timers.forEach(clearInterval); timers = [];
+  if (room) room.setLive(null);
+  room = null; st = null;
+  $('game').hidden = true; $('lobbyWrap').hidden = false; $('jtStick').hidden = true;
+}
+
+function mySlot() { return st && st.roster && st.roster[room.uid] ? st.roster[room.uid].s : -1; }
+function slotColor(s) { const ro = (st && st.roster) || {}; for (const u in ro) if (ro[u].s === s) return ro[u].c; return '#ccc'; }
+function inPlay(now) { return st && st.phase === 'play' && now >= st.startAt && now < st.endAt; }
+
+function onState() {
+  if (!room || !st) return;
+  if (st.round !== me.round) {
+    me.round = st.round; me.slot = mySlot();
+    const sp = SPAWN[Math.max(0, me.slot) % SPAWN.length];
+    me.x = sp[0]; me.y = sp[1]; me.vx = me.vy = me.kx = me.ky = 0; me.cell = -1; me.stunUntil = 0;
+    pendingClaims.clear(); recent.clear(); shown.fill(-1); anim.fill(0); msgShown = '';
+    $('jtResult').hidden = true; delete $('jtResult').dataset.sig;
+  }
+  renderResult();
+}
+
+// ---------------- host ----------------
+function hostTick() {
+  if (!room || !st || !room.isHost()) return;
+  if (st.phase === 'play' && room.now() >= st.endAt + 1000) {
+    const g = st.grid || {};
+    const cnt = {};
+    for (const k in g) { const v = g[k]; if (v != null) cnt[v] = (cnt[v] || 0) + 1; }
+    const ro = st.roster || {};
+    const rank = Object.keys(ro).map(u => ({ u, n: ro[u].n, c: ro[u].c, k: cnt[ro[u].s] || 0 })).sort((a, b) => b.k - a.k);
+    room.updateState({ phase: 'end', rank });
+  }
+}
+
+// ---------------- input ----------------
+const KEYMAP = { ArrowUp: [0, -1], KeyW: [0, -1], ArrowDown: [0, 1], KeyS: [0, 1], ArrowLeft: [-1, 0], KeyA: [-1, 0], ArrowRight: [1, 0], KeyD: [1, 0] };
+window.addEventListener('keydown', e => { if ($('game').hidden || !KEYMAP[e.code]) return; keys.add(e.code); e.preventDefault(); });
+window.addEventListener('keyup', e => { keys.delete(e.code); });
+window.addEventListener('blur', () => keys.clear());
+let stick = null;
+const STICK_R = 56;
+$('game').addEventListener('pointerdown', e => {
+  if (stick || e.target.closest('button, a, .jt-result')) return;
+  stick = { id: e.pointerId, x: e.clientX, y: e.clientY };
+  try { $('game').setPointerCapture(e.pointerId); } catch (_) {}
+  const s = $('jtStick'); s.style.left = e.clientX + 'px'; s.style.top = e.clientY + 'px'; s.hidden = false;
+  $('jtKnob').style.transform = '';
+  input.x = input.y = 0;
+});
+$('game').addEventListener('pointermove', e => {
+  if (!stick || e.pointerId !== stick.id) return;
+  let dx = e.clientX - stick.x, dy = e.clientY - stick.y;
+  const d = Math.hypot(dx, dy);
+  if (d > STICK_R) { dx *= STICK_R / d; dy *= STICK_R / d; }
+  $('jtKnob').style.transform = `translate(${dx}px, ${dy}px)`;
+  const m = Math.min(1, d / STICK_R);
+  input.x = d > 6 ? dx / Math.max(d, 1e-6) * Math.min(1, m * 1.4) : 0;
+  input.y = d > 6 ? dy / Math.max(d, 1e-6) * Math.min(1, m * 1.4) : 0;
+});
+function endStick(e) { if (!stick || e.pointerId !== stick.id) return; stick = null; input.x = input.y = 0; $('jtStick').hidden = true; }
+$('game').addEventListener('pointerup', endStick);
+$('game').addEventListener('pointercancel', endStick);
+$('game').addEventListener('contextmenu', e => e.preventDefault());
+
+function inputVec() {
+  let x = input.x, y = input.y;
+  if (keys.size) { x = 0; y = 0; for (const k of keys) { x += KEYMAP[k][0]; y += KEYMAP[k][1]; } const d = Math.hypot(x, y); if (d) { x /= d; y /= d; } }
+  return rot ? [y, x] : [x, y]; // screen direction -> grid direction
+}
+
+// ---------------- simulation ----------------
+const others = {}; // uid -> {x,y,tx,ty}
+function step(dt) {
+  if (!room || !st) return;
+  const now = room.now();
+  const playing = inPlay(now) && me.slot >= 0;
+  // smooth others
+  const k = 1 - Math.exp(-dt * 14);
+  for (const u in live) {
+    if (u === room.uid || !room.players[u] || !st.roster || !st.roster[u]) continue;
+    const L = live[u]; if (!L || L.r !== st.round) continue;
+    const o = others[u] || (others[u] = { x: L.x, y: L.y });
+    o.tx = L.x; o.ty = L.y; o.stun = L.st;
+    if (Math.hypot(o.tx - o.x, o.ty - o.y) > 4) { o.x = o.tx; o.y = o.ty; }
+    o.x += (o.tx - o.x) * k; o.y += (o.ty - o.y) * k;
+  }
+  for (const u in others) if (!live[u] || !room.players[u]) delete others[u];
+  if (!playing) return;
+  const nowMs = performance.now();
+  let [ix, iy] = inputVec();
+  if (nowMs < me.stunUntil) { ix = 0; iy = 0; }
+  me.vx = ix * SPEED; me.vy = iy * SPEED;
+  me.x += (me.vx + me.kx) * dt; me.y += (me.vy + me.ky) * dt;
+  const decay = Math.exp(-dt * 6); me.kx *= decay; me.ky *= decay;
+  me.x = Math.min(GW - R, Math.max(R, me.x)); me.y = Math.min(GH - R, Math.max(R, me.y));
+  // bump
+  if (nowMs > me.bumpCool) {
+    for (const u in others) {
+      const o = others[u]; const dx = me.x - o.x, dy = me.y - o.y; const d = Math.hypot(dx, dy);
+      if (d < R * 2) {
+        const nx = d > 1e-3 ? dx / d : (Math.random() - .5), ny = d > 1e-3 ? dy / d : (Math.random() - .5);
+        me.kx = nx * 14; me.ky = ny * 14; me.stunUntil = nowMs + 350; me.bumpCool = nowMs + 700;
+        sparks.push({ x: (me.x + o.x) / 2, y: (me.y + o.y) / 2, t: nowMs });
+        break;
+      }
+    }
+  }
+  const cell = Math.floor(me.y) * GW + Math.floor(me.x);
+  if (cell !== me.cell) { me.cell = cell; claim(cell); }
+}
+function claim(idx) {
+  const cur = recent.get(idx);
+  const g = (st.grid || {})[idx];
+  if (g === me.slot && !cur) return;
+  pendingClaims.set(idx, me.slot);
+  recent.set(idx, { s: me.slot, t: performance.now() });
+}
+function flushClaims() {
+  if (!room || !st || !pendingClaims.size) return;
+  if (st.phase !== 'play' || room.now() > st.endAt + 300) { pendingClaims.clear(); return; }
+  const patch = {};
+  for (const [i, s] of pendingClaims) patch['grid/' + i] = s;
+  pendingClaims.clear();
+  room.updateState(patch);
+}
+function sendLive() {
+  if (!room || !st || me.slot < 0 || st.phase !== 'play') return;
+  const now = room.now();
+  if (now < st.startAt - 1000 || now > st.endAt + 2000) return;
+  const v = { x: Math.round(me.x * 100) / 100, y: Math.round(me.y * 100) / 100, r: st.round, st: performance.now() < me.stunUntil ? 1 : 0 };
+  const sig = v.x + ',' + v.y + ',' + v.st;
+  const t = performance.now();
+  if (sig === liveSig && t - lastLiveSent < 1000) return;
+  liveSig = sig; lastLiveSent = t;
+  room.setLive(v);
+}
+
+// ---------------- render ----------------
+const cv = $('jtCanvas'), ctx = cv.getContext('2d');
+let cell = 20, dpr = 1, rot = false; // rot: portrait screens show the grid transposed (20 wide x 32 tall)
+const shown = new Int8Array(N).fill(-1), anim = new Float64Array(N);
+const sparks = [];
+function fit() {
+  const f = $('jtField'); if ($('game').hidden) return;
+  const r = f.getBoundingClientRect();
+  rot = r.height > r.width * 1.15;
+  const SW = rot ? GH : GW, SH = rot ? GW : GH;
+  cell = Math.max(6, Math.floor(Math.min(r.width / SW, r.height / SH)));
+  dpr = Math.min(2.5, window.devicePixelRatio || 1);
+  cv.style.width = cell * SW + 'px'; cv.style.height = cell * SH + 'px';
+  cv.width = Math.round(cell * SW * dpr); cv.height = Math.round(cell * SH * dpr);
+}
+new ResizeObserver(() => fit()).observe($('jtField'));
+
+function ownerAt(i, tnow) {
+  const r = recent.get(i);
+  if (r) { if (tnow - r.t < 1200) return r.s; recent.delete(i); }
+  const g = st.grid ? st.grid[i] : null;
+  return g == null ? -1 : g;
+}
+function rr(x, y, w, h, r) { ctx.beginPath(); ctx.moveTo(x + r, y); ctx.arcTo(x + w, y, x + w, y + h, r); ctx.arcTo(x + w, y + h, x, y + h, r); ctx.arcTo(x, y + h, x, y, r); ctx.arcTo(x, y, x + w, y, r); ctx.closePath(); }
+function lighten(hex, a) { const n = parseInt(hex.slice(1), 16); const r = n >> 16, g = (n >> 8) & 255, b = n & 255; const m = c => Math.round(c + (255 - c) * a); return `rgb(${m(r)},${m(g)},${m(b)})`; }
+
+let raf = 0, lastT = 0;
+function frame(t) {
+  raf = requestAnimationFrame(frame);
+  if (!room || !st || $('game').hidden) { lastT = t; return; }
+  const dt = Math.min(0.05, Math.max(0, (t - lastT) / 1000)); lastT = t;
+  step(dt);
+  draw(t);
+}
+function draw(t) {
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  const c = cell, SW = rot ? GH : GW, SH = rot ? GW : GH;
+  ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, c * SW, c * SH);
+  ctx.fillStyle = '#f2f4fb';
+  for (let y = 0; y < SH; y++) for (let x = (y & 1); x < SW; x += 2) ctx.fillRect(x * c, y * c, c, c);
+  const colors = {};
+  for (let i = 0; i < N; i++) {
+    const o = ownerAt(i, t);
+    if (o !== shown[i]) { shown[i] = o; anim[i] = o >= 0 ? t : 0; }
+    if (o < 0) continue;
+    const col = colors[o] || (colors[o] = slotColor(o));
+    const gx = i % GW, gy = Math.floor(i / GW);
+    const x = (rot ? gy : gx) * c, y = (rot ? gx : gy) * c;
+    let s = 1, flash = 0;
+    const a = (t - anim[i]) / 320;
+    if (anim[i] && a < 1) { s = a < 0.45 ? 0.35 + (a / 0.45) * 0.9 : 1.25 - ((a - 0.45) / 0.55) * 0.25; flash = 1 - a; }
+    const sz = (c - 2) * s, off = (c - sz) / 2;
+    ctx.fillStyle = flash > 0 ? lighten(col, flash * 0.5) : col;
+    rr(x + off, y + off, sz, sz, Math.max(2, c * 0.22)); ctx.fill();
+  }
+  // sparks
+  for (let i = sparks.length - 1; i >= 0; i--) {
+    const sp = sparks[i]; const a = (t - sp.t) / 400; if (a > 1) { sparks.splice(i, 1); continue; }
+    ctx.strokeStyle = `rgba(255,176,32,${1 - a})`; ctx.lineWidth = 3;
+    const [spx, spy] = rot ? [sp.y, sp.x] : [sp.x, sp.y]; ctx.beginPath(); ctx.arc(spx * c, spy * c, c * (0.4 + a * 1.4), 0, Math.PI * 2); ctx.stroke();
+  }
+  // tokens
+  const ro = st.roster || {};
+  const drawTok = (u, x, y, isMe, stun) => {
+    const p = ro[u]; if (!p) return;
+    const px = (rot ? y : x) * c, py = (rot ? x : y) * c, rad = c * R * 1.25;
+    ctx.fillStyle = 'rgba(27,31,58,.25)'; ctx.beginPath(); ctx.ellipse(px, py + rad * 0.55, rad, rad * 0.45, 0, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = p.c; ctx.strokeStyle = '#fff'; ctx.lineWidth = Math.max(2, c * 0.14);
+    ctx.beginPath(); ctx.arc(px, py, rad, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+    if (isMe) { ctx.strokeStyle = '#1b1f3a'; ctx.lineWidth = Math.max(2, c * 0.1); ctx.beginPath(); ctx.arc(px, py, rad + c * 0.16, 0, Math.PI * 2); ctx.stroke(); }
+    if (stun) { ctx.fillStyle = '#ffb020'; ctx.font = `${Math.round(c * 0.7)}px sans-serif`; ctx.textAlign = 'center'; ctx.fillText('★', px + rad * 0.9, py - rad * 0.8); }
+    const label = isMe ? 'あなた' : p.n;
+    const fs = Math.max(10, Math.round(c * 0.55));
+    ctx.font = `700 ${fs}px "Zen Kaku Gothic New", sans-serif`; ctx.textAlign = 'center'; ctx.textBaseline = 'bottom';
+    const tw = ctx.measureText(label).width / 2 + 2, cw = c * (rot ? GH : GW);
+    const lx = Math.min(cw - tw, Math.max(tw, px));
+    const ly = py - rad - 3 - fs < 0 ? py + rad + fs + 6 : py - rad - 3; // flip below the token at the top edge
+    ctx.lineWidth = 3; ctx.strokeStyle = '#fff'; ctx.strokeText(label, lx, ly); ctx.fillStyle = '#1b1f3a'; ctx.fillText(label, lx, ly);
+    ctx.textBaseline = 'alphabetic';
+  };
+  for (const u in others) if (ro[u]) drawTok(u, others[u].x, others[u].y, false, others[u].stun);
+  if (me.slot >= 0) drawTok(room.uid, me.x, me.y, true, performance.now() < me.stunUntil);
+}
+
+let msgShown = '';
+function hud() {
+  if (!room || !st) return;
+  const now = room.now();
+  let left = Math.ceil((st.endAt - now) / 1000);
+  if (now < st.startAt) left = ROUND_MS / 1000;
+  left = Math.max(0, Math.min(ROUND_MS / 1000, left));
+  $('jtTimer').textContent = left;
+  $('jtTimer').classList.toggle('warn', left <= 10 && now >= st.startAt);
+  // bar
+  const tn = performance.now(); const cnt = {};
+  for (let i = 0; i < N; i++) { const o = ownerAt(i, tn); if (o >= 0) cnt[o] = (cnt[o] || 0) + 1; }
+  const ro = st.roster || {};
+  const order = Object.keys(ro).sort((a, b) => ro[a].s - ro[b].s);
+  $('jtBar').innerHTML = order.map(u => `<span style="width:${(cnt[ro[u].s] || 0) / N * 100}%;background:${ro[u].c}"></span>`).join('');
+  const mine = ro[room.uid];
+  $('jtMe').innerHTML = mine ? `<i style="background:${mine.c}"></i>あなた <b>${Math.round((cnt[mine.s] || 0) / N * 100)}%</b>` : '観戦中';
+  // big message
+  let msg = '';
+  if (st.phase === 'play') {
+    if (now < st.startAt) msg = String(Math.ceil((st.startAt - now) / 1000));
+    else if (now < st.startAt + 900) msg = 'スタート！';
+    else if (now >= st.endAt) msg = 'そこまで！';
+  }
+  if (msg !== msgShown) { msgShown = msg; $('jtMsg').innerHTML = msg ? `<span>${esc(msg)}</span>` : ''; }
+}
+
+function renderResult() {
+  const el = $('jtResult');
+  if (!st || st.phase !== 'end') { el.hidden = true; return; }
+  const rank = st.rank || [];
+  const top = rank.length ? rank[0].k : 0;
+  let no = 0, prev = null;
+  const rows = rank.map((r, i) => { if (r.k !== prev) { no = i + 1; prev = r.k; }
+    const pct = Math.round(r.k / N * 1000) / 10;
+    return `<div class="jt-r ${no === 1 && top > 0 ? 'win' : ''}"><span class="no">${no}</span><span class="nm">${esc(r.n)}${r.u === room.uid ? '（あなた）' : ''}${room.players[r.u] ? '' : ' <span class="small muted">退出</span>'}</span><span class="pc">${pct}%</span><div class="track"><div class="fill" data-w="${top ? r.k / top * 100 : 0}" style="background:${r.c}"></div></div></div>`; }).join('');
+  const win = rank[0] && top > 0 ? (rank.filter(r => r.k === top).length > 1 ? '引き分け！' : `${esc(rank[0].n)} さんの勝ち！`) : '結果';
+  const host = room.isHost();
+  const html = `<div class="card"><h2>${win}</h2><p class="small muted">ぬったマスの割合（全 ${N} マス）</p><div class="jt-rank">${rows}</div>` +
+    (host ? '<div class="row"><button class="btn big" type="button" id="jtAgain">もう一回</button><button class="btn ghost" type="button" id="jtBack">部屋にもどる</button></div>' : '<p class="small muted">ホストの操作を待っています</p>') + '</div>';
+  if (el.dataset.sig === html && !el.hidden) return;
+  el.dataset.sig = html; el.innerHTML = html; el.hidden = false;
+  requestAnimationFrame(() => requestAnimationFrame(() => el.querySelectorAll('.fill').forEach(f => { f.style.width = f.dataset.w + '%'; })));
+  setTimeout(() => el.querySelectorAll('.fill').forEach(f => { f.style.width = f.dataset.w + '%'; }), 60);
+}
+$('jtResult').addEventListener('click', e => {
+  if (!room || !room.isHost()) return;
+  if (e.target.id === 'jtBack') lobbyEnd();
+  if (e.target.id === 'jtAgain') { if (room.playerIds().length < 2) { Lobby.toast('人数が足りません'); return; } room.setState(newRound(room, (st.round || 0) + 1)); }
+});
+function lobbyEnd() { lobby.endGame(); }
+// host changes while results are shown: re-render buttons
+setInterval(() => { if (room && st && st.phase === 'end') renderResult(); }, 1000);
+
+// test hook
+window.__jintori = { get st() { return st; }, get room() { return room; }, me, step, keys, input, others, tick(dt) { step(dt); draw(performance.now()); hud(); } };
+})();
+</script>
+</body></html>

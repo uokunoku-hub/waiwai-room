@@ -1,0 +1,662 @@
+<!doctype html>
+<html lang="ja"><head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<title>お絵かき当てゲーム｜ワイワイルーム</title>
+<meta name="description" content="ひとりが絵を描き、みんなでお題を当てるオンラインお絵かきゲーム。3〜8人で遊べて、iPad・スマホ対応、登録なし・無料です。">
+<meta name="theme-color" content="#eef1fb">
+<meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes">
+<link rel="icon" href="../../icon.svg" type="image/svg+xml"><link rel="apple-touch-icon" href="../../apple-touch-icon.png"><link rel="manifest" href="../../manifest.webmanifest">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Mochiy+Pop+One&family=Zen+Kaku+Gothic+New:wght@400;700&display=swap">
+<link rel="stylesheet" href="../../shared/ui.css?v=2">
+<style>
+#game { position: fixed; inset: 0; display: grid; gap: 10px; overflow: hidden;
+  padding: calc(8px + env(safe-area-inset-top, 0px)) max(10px, env(safe-area-inset-right, 0px)) calc(8px + env(safe-area-inset-bottom, 0px)) max(10px, env(safe-area-inset-left, 0px));
+  grid-template-columns: minmax(0, 1fr) minmax(240px, 320px); grid-template-rows: auto minmax(0, 1fr);
+  grid-template-areas: "top top" "stage side"; }
+.og-top { grid-area: top; display: flex; align-items: center; gap: 12px; background: var(--card); border-radius: 14px; padding: 8px 14px; box-shadow: 0 1px 0 var(--line); min-height: 52px; }
+.og-turn { font-size: 13px; color: var(--muted); font-weight: 700; line-height: 1.3; white-space: nowrap; }
+.og-word { flex: 1; text-align: center; font-family: var(--font-display); font-size: clamp(18px, 3.4vw, 26px); letter-spacing: .08em; line-height: 1.2; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.og-word small { font-family: var(--font-body); font-size: 13px; color: var(--muted); letter-spacing: 0; font-weight: 700; margin-left: 6px; }
+.og-word .lbl { font-family: var(--font-body); font-size: 14px; color: var(--muted); letter-spacing: 0; font-weight: 700; margin-right: 6px; }
+.og-timer { font-family: var(--font-display); font-size: 22px; min-width: 64px; height: 44px; border-radius: 999px; background: #f4f6fd; display: grid; place-items: center; padding: 0 12px; font-variant-numeric: tabular-nums; }
+.og-timer.warn { background: var(--hot); color: #fff; }
+.og-stage { grid-area: stage; display: flex; flex-direction: column; gap: 8px; min-height: 0; min-width: 0; }
+.og-fit { flex: 1; min-height: 0; display: grid; place-items: center; position: relative; }
+.og-box { position: relative; background: #fff; border-radius: 14px; box-shadow: 0 1px 0 var(--line), 0 10px 30px rgba(27,31,58,.08); overflow: hidden; }
+.og-box canvas { display: block; width: 100%; height: 100%; touch-action: none; }
+.og-box.can-draw canvas { cursor: crosshair; }
+.og-ov { position: absolute; inset: 0; display: grid; place-items: center; text-align: center; padding: 16px; background: rgba(238,241,251,.92); }
+.og-ov .in { display: grid; gap: 12px; justify-items: center; max-width: 520px; }
+.og-ov h2 { font-size: clamp(20px, 4vw, 30px); }
+.og-ov .big { font-family: var(--font-display); font-size: clamp(30px, 7vw, 54px); line-height: 1.15; color: var(--primary); }
+.og-choices { display: flex; flex-wrap: wrap; gap: 10px; justify-content: center; }
+.og-choices .btn { font-size: 20px; padding: 14px 22px; }
+.og-gains { display: flex; flex-wrap: wrap; gap: 6px; justify-content: center; }
+.og-gains .chip b { color: var(--ok); }
+.og-tools { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; justify-content: center; background: var(--card); border-radius: 14px; padding: 6px 8px; box-shadow: 0 1px 0 var(--line); }
+.og-tools .sep { width: 1px; align-self: stretch; background: var(--line); margin: 2px 2px; }
+.og-sw { width: 36px; height: 36px; border-radius: 50%; border: 3px solid #fff; box-shadow: 0 0 0 2px var(--line); cursor: pointer; padding: 0; touch-action: manipulation; }
+.og-sw.on { box-shadow: 0 0 0 3px var(--ink); }
+.og-tb { height: 40px; min-width: 40px; border-radius: 12px; border: 0; background: #f4f6fd; font: inherit; font-weight: 700; font-size: 14px; color: var(--ink); cursor: pointer; display: inline-grid; place-items: center; padding: 0 10px; touch-action: manipulation; }
+.og-tb.on { background: var(--ink); color: #fff; }
+.og-tb i { display: block; border-radius: 50%; background: currentColor; }
+.og-side { grid-area: side; display: flex; flex-direction: column; gap: 10px; min-height: 0; }
+.og-players { scrollbar-width: none; background: var(--card); border-radius: 14px; padding: 8px; display: grid; gap: 4px; box-shadow: 0 1px 0 var(--line); max-height: 40%; overflow: auto; }
+.og-players::-webkit-scrollbar { display: none; }
+.og-p { display: flex; align-items: center; gap: 8px; padding: 4px 8px; border-radius: 10px; font-weight: 700; font-size: 14px; line-height: 1.3; }
+.og-p.me { background: #f4f6fd; }
+.og-p .dot { width: 18px; height: 18px; border-radius: 50%; flex: none; }
+.og-p .nm { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.og-p .sc { font-variant-numeric: tabular-nums; }
+.og-tag { font-size: 11px; border-radius: 999px; padding: 1px 7px; background: #fff3d6; color: #8a5a00; white-space: nowrap; }
+.og-tag.ok { background: #d9f7ec; color: #0b6b4e; }
+.og-chat { flex: 1; min-height: 0; background: var(--card); border-radius: 14px; display: flex; flex-direction: column; box-shadow: 0 1px 0 var(--line); overflow: hidden; }
+.og-log { flex: 1; min-height: 60px; overflow-y: auto; padding: 8px 10px; display: flex; flex-direction: column; gap: 3px; font-size: 14px; line-height: 1.45; overscroll-behavior: contain; }
+.og-log .m b { margin-right: 4px; }
+.og-log .ok { color: #0b6b4e; font-weight: 700; background: #d9f7ec; border-radius: 8px; padding: 2px 8px; }
+.og-log .sys { color: var(--muted); font-size: 13px; text-align: center; padding: 2px 0; }
+.og-log .sec { color: #6b4fb3; }
+.og-log .near { color: #8a5a00; font-weight: 700; font-size: 12px; margin-left: 4px; }
+.og-form { display: flex; gap: 6px; padding: 8px; border-top: 1px solid var(--line); }
+.og-form input { font-size: 16px; padding: 8px 12px; }
+.og-form .btn { padding: 8px 16px; font-size: 15px; flex: none; }
+.og-result { position: fixed; inset: 0; overflow: auto; background: inherit; padding: calc(16px + env(safe-area-inset-top, 0px)) 16px calc(24px + env(safe-area-inset-bottom, 0px)); z-index: 5; background-color: var(--bg); }
+.og-result .card { max-width: 560px; margin: 0 auto; }
+.og-rank { display: grid; gap: 8px; }
+.og-rank .r { display: flex; align-items: center; gap: 10px; padding: 10px 14px; border-radius: 14px; background: #f4f6fd; font-weight: 700; }
+.og-rank .r.first { background: #fff3d6; }
+.og-rank .no { font-family: var(--font-display); font-size: 22px; width: 36px; text-align: center; }
+.og-rank .dot { width: 22px; height: 22px; border-radius: 50%; flex: none; }
+.og-rank .nm { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.og-rank .pt { font-family: var(--font-display); font-size: 20px; }
+@media (max-width: 760px), (max-aspect-ratio: 1/1) {
+  #game { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto auto minmax(0, 1fr); grid-template-areas: "top" "stage" "side"; gap: 8px; }
+  .og-fit { flex: none; aspect-ratio: 4 / 3; width: 100%; max-height: 52dvh; }
+  .og-players { display: flex; flex-wrap: nowrap; overflow-x: auto; max-height: none; flex: none; padding: 6px; }
+  .og-p { flex: none; background: #f4f6fd; }
+  .og-top { padding: 6px 10px; min-height: 44px; gap: 8px; }
+  .og-timer { height: 36px; min-width: 52px; font-size: 18px; }
+  .og-sw { width: 30px; height: 30px; }
+  .og-tb { height: 34px; min-width: 34px; }
+}
+</style>
+</head><body>
+<div class="wrap" id="lobbyWrap"><div class="topbar"><a class="home" href="../../">← ワイワイルーム</a></div><div id="lobby"></div></div>
+<div id="game" hidden>
+  <header class="og-top">
+    <div class="og-turn" id="ogTurn"></div>
+    <div class="og-word" id="ogWord" aria-live="polite"></div>
+    <div class="og-timer" id="ogTimer">--</div>
+  </header>
+  <section class="og-stage">
+    <div class="og-fit" id="ogFit">
+      <div class="og-box" id="ogBox">
+        <canvas id="ogCanvas" aria-label="お絵かきキャンバス"></canvas>
+        <div class="og-ov" id="ogOv" hidden></div>
+      </div>
+    </div>
+    <div class="og-tools" id="ogTools" hidden></div>
+  </section>
+  <aside class="og-side">
+    <div class="og-players" id="ogPlayers"></div>
+    <div class="og-chat">
+      <div class="og-log" id="ogLog" aria-live="polite"></div>
+      <form class="og-form" id="ogForm" autocomplete="off">
+        <input type="text" id="ogInput" maxlength="30" placeholder="答えを入力" enterkeyhint="send" aria-label="答えやチャット">
+        <button class="btn" type="submit">送信</button>
+      </form>
+    </div>
+  </aside>
+  <div class="og-result" id="ogResult" hidden></div>
+</div>
+<script src="../../shared/config.js?v=2"></script><script src="../../shared/net.js?v=2"></script><script src="../../shared/lobby.js?v=2"></script>
+<script>
+(function () {
+'use strict';
+// ---------- words: display form first, then other accepted answers ----------
+const WORDS_RAW = [
+  // どうぶつ
+  'いぬ|犬|イヌ|dog', 'ねこ|猫|ネコ|cat', 'うさぎ|兎|ウサギ|rabbit', 'ぞう|象|ゾウ|elephant', 'キリン|きりん|giraffe', 'ライオン|lion', 'パンダ|panda', 'ペンギン|penguin',
+  'かめ|亀|カメ|turtle', 'へび|蛇|ヘビ|snake', 'さる|猿|サル|monkey', 'くま|熊|クマ|bear', 'ぶた|豚|ブタ|pig', 'うし|牛|ウシ|cow', 'うま|馬|ウマ|horse', 'にわとり|鶏|ニワトリ|chicken',
+  'かえる|蛙|カエル|frog', 'たこ|蛸|タコ|octopus', 'いか|イカ|烏賊|squid', 'くじら|鯨|クジラ|whale', 'イルカ|いるか|dolphin', 'サメ|さめ|鮫|shark', 'かに|蟹|カニ|crab', 'ちょうちょ|蝶|ちょう|蝶々|ちょうちょう|butterfly',
+  'かたつむり|カタツムリ|でんでんむし|snail', 'ふくろう|梟|フクロウ|owl', 'こうもり|蝙蝠|コウモリ|bat', 'ひつじ|羊|ヒツジ|sheep', 'ワニ|わに|鰐|crocodile|alligator', 'カンガルー|kangaroo', 'コアラ|koala', 'ハリネズミ|はりねずみ|hedgehog',
+  'きつね|狐|キツネ|fox', 'ねずみ|鼠|ネズミ|mouse|rat', 'ひよこ|ヒヨコ|chick', 'あり|蟻|アリ|ant', 'はち|蜂|ハチ|bee', 'きんぎょ|金魚|goldfish', 'カブトムシ|かぶとむし|兜虫|beetle', 'ゴリラ|gorilla',
+  // たべもの
+  'りんご|林檎|リンゴ|apple', 'バナナ|banana', 'いちご|苺|イチゴ|strawberry', 'すいか|西瓜|スイカ|watermelon', 'ぶどう|葡萄|ブドウ|grape|grapes', 'みかん|蜜柑|ミカン|orange|mandarin', 'パイナップル|パイン|pineapple', 'さくらんぼ|サクランボ|cherry',
+  'おにぎり|おむすび|riceball', 'すし|寿司|鮨|おすし|お寿司|sushi', 'ラーメン|らーめん|ramen', 'カレー|カレーライス|curry', 'ピザ|pizza', 'ハンバーガー|バーガー|hamburger|burger', 'ホットドッグ|hotdog', 'ケーキ|cake',
+  'ドーナツ|ドーナッツ|donut|doughnut', 'アイスクリーム|アイス|icecream', 'たまご|卵|玉子|egg', 'パン|bread', 'にんじん|人参|ニンジン|carrot', 'トマト|tomato', 'きのこ|茸|キノコ|mushroom', 'とうもろこし|トウモロコシ|コーン|corn',
+  'だんご|団子|おだんご|お団子|dango', 'プリン|pudding', 'ポップコーン|popcorn', 'めだまやき|目玉焼き|目玉焼|friedegg', 'たこやき|たこ焼き|たこ焼|takoyaki', 'エビフライ|えびふらい|海老フライ', 'ソフトクリーム|そふとくりーむ', 'おでん|oden',
+  // もの
+  'かさ|傘|カサ|umbrella', 'めがね|眼鏡|メガネ|glasses', 'とけい|時計|clock|watch', 'スマホ|スマートフォン|携帯|けいたい|smartphone|phone', 'かぎ|鍵|カギ|key', 'はさみ|鋏|ハサミ|scissors', 'えんぴつ|鉛筆|pencil', 'ほん|本|book',
+  'いす|椅子|イス|chair', 'つくえ|机|desk', 'ベッド|bed', 'テレビ|tv|television', 'カメラ|camera', 'ギター|guitar', 'ピアノ|piano', 'たいこ|太鼓|drum',
+  'ふうせん|風船|balloon', 'ろうそく|蝋燭|ロウソク|candle', 'でんきゅう|電球|lightbulb|bulb', 'ぼうし|帽子|hat|cap', 'くつ|靴|shoes|shoe', 'Tシャツ|ティーシャツ|tしゃつ|tshirt', 'てぶくろ|手袋|gloves', 'リュック|リュックサック|backpack',
+  'はぶらし|歯ブラシ|歯ぶらし|toothbrush', 'コップ|グラス|cup|glass', 'ほうき|箒|broom', 'はしご|梯子|ハシゴ|ladder', 'かがみ|鏡|mirror', 'せんぷうき|扇風機|fan', 'ロボット|robot', 'ゆびわ|指輪|ring',
+  'かんむり|冠|王冠|おうかん|crown', 'たからばこ|宝箱|treasurechest', 'サッカーボール|ボール|ball', 'トイレ|toilet', 'じょうろ|ジョウロ|如雨露', 'けしゴム|消しゴム|けしごむ|eraser', 'ハンマー|かなづち|金槌|hammer', 'まくら|枕|pillow',
+  // しぜん・場所
+  'ほし|星|star', 'つき|月|moon', 'たいよう|太陽|sun', 'にじ|虹|rainbow', 'くも|雲|cloud', 'かみなり|雷|thunder|lightning', 'ゆきだるま|雪だるま|snowman', 'やま|山|mountain',
+  'うみ|海|sea|ocean', 'しま|島|island', 'かざん|火山|volcano', 'いえ|家|house|home', 'おしろ|お城|しろ|城|castle', 'がっこう|学校|school', 'びょういん|病院|hospital', 'ふじさん|富士山|mtfuji|fuji',
+  'ピラミッド|pyramid', 'はし|橋|bridge', 'とりい|鳥居|torii', 'テント|tent', 'き|木|tree', 'ひまわり|向日葵|ヒマワリ|sunflower', 'さくら|桜|サクラ|cherryblossom', 'サボテン|さぼてん|cactus',
+  'チューリップ|tulip', 'ふんすい|噴水|fountain', 'かんらんしゃ|観覧車|ferriswheel', 'すべりだい|滑り台|slide', 'たき|滝|waterfall', 'ハート|heart',
+  // のりもの
+  'じてんしゃ|自転車|チャリ|bicycle|bike', 'くるま|車|car', 'でんしゃ|電車|train', 'ひこうき|飛行機|airplane|plane', 'ふね|船|ship|boat', 'バス|bus', 'ロケット|rocket', 'ヘリコプター|ヘリ|helicopter',
+  'しょうぼうしゃ|消防車|firetruck', 'しんかんせん|新幹線|shinkansen', 'パトカー|patrolcar', 'きゅうきゅうしゃ|救急車|ambulance',
+  // うごき・スポーツ
+  'はしる|走る|run|running', 'およぐ|泳ぐ|すいえい|水泳|swim|swimming', 'ねる|寝る|sleep', 'なく|泣く|cry', 'わらう|笑う|laugh', 'おどる|踊る|ダンス|dance', 'つり|釣り|fishing', 'なわとび|縄跳び|縄とび|jumprope',
+  'スキー|ski', 'サッカー|soccer|football', 'やきゅう|野球|baseball', 'テニス|tennis', 'ボウリング|ボーリング|bowling', 'かくれんぼ|hideandseek', 'おふろ|お風呂|ふろ|風呂|bath', 'くしゃみ|sneeze',
+  // キャラクター
+  'おばけ|お化け|ゆうれい|幽霊|ghost', 'にんじゃ|忍者|ninja', 'おに|鬼|oni|demon', 'かいじゅう|怪獣|monster', 'うちゅうじん|宇宙人|エイリアン|alien', 'まじょ|魔女|witch', 'サンタ|サンタクロース|santa|santaclaus', 'おうさま|王様|king',
+];
+const WORDS = WORDS_RAW.map(s => { const a = s.split('|'); return { w: a[0], n: [...new Set(a.map(norm))] }; });
+
+function norm(s) {
+  s = String(s).normalize('NFKC').toLowerCase();
+  s = s.replace(/[ァ-ヶ]/g, c => String.fromCharCode(c.charCodeAt(0) - 0x60));
+  s = s.replace(/[ぁぃぅぇぉっゃゅょゎ]/g, c => String.fromCharCode(c.charCodeAt(0) + 1));
+  s = s.replace(/[\sー〜~\-・･.,、。!！?？'"「」『』()（）]/g, '');
+  return s;
+}
+function lev(a, b) {
+  a = Array.from(a); b = Array.from(b);
+  if (Math.abs(a.length - b.length) > 1) return 9;
+  let prev = Array.from({ length: b.length + 1 }, (_, i) => i);
+  for (let i = 1; i <= a.length; i++) {
+    const cur = [i];
+    for (let j = 1; j <= b.length; j++) cur[j] = Math.min(prev[j] + 1, cur[j - 1] + 1, prev[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1));
+    prev = cur;
+  }
+  return prev[b.length];
+}
+
+const CHOOSE_MS = 15000, DRAW_MS = 80000, REVEAL_MS = 6000;
+const COLORS = ['#1b1f3a', '#ff4d5e', '#ff9f1c', '#ffd23f', '#1fbf8f', '#3d7bff', '#a35cff', '#8c5a3c'];
+const SIZES = [4, 10, 22];
+const VW = 1000, VH = 750;
+const esc = Lobby.esc;
+const $ = id => document.getElementById(id);
+
+let room = null, lobby = null, st = null, offs = [], timers = [];
+const pending = new Map(); // events seen while not host (for host migration)
+let transKey = '';
+
+// ---------------- lobby ----------------
+const lb = Lobby.mount({
+  el: $('lobby'), game: 'oekaki', title: 'お絵かき当てゲーム',
+  lead: '順番にひとりが絵を描いて、ほかのみんなはチャットでお題を当てよう。早く当てるほど高得点！',
+  rules: [
+    '描く人は 3 つのお題から 1 つ選んで、80 秒で絵を描きます（文字はなし！）',
+    'ほかの人はチャットに答えを打ちます。ひらがな・カタカナ・漢字どれでも OK',
+    '早く正解するほど高得点。描いた人も、当ててもらえた人数だけ得点',
+    '全員が 1 回ずつ描いたら終了（4 人以下なら 2 周）',
+  ],
+  min: 3, max: 8,
+  async setup(r) { await r.setState(initialState(r)); },
+  onStart, onStop,
+});
+
+function initialState(r) {
+  const ids = r.playerIds();
+  const rounds = ids.length <= 4 ? 2 : 1;
+  const scores = {}, names = {};
+  ids.forEach(u => { scores[u] = 0; names[u] = { n: r.players[u].name, c: r.players[u].color }; });
+  const now = r.now();
+  return { phase: 'choose', order: ids, rounds, turn: 0, total: ids.length * rounds, drawer: ids[0], choices: pick3({}), word: -1,
+    turnStart: now, deadline: now + CHOOSE_MS, scores, names, game: now };
+}
+function pick3(used) {
+  const out = [];
+  let guard = 0;
+  while (out.length < 3 && guard++ < 500) {
+    const i = Math.floor(Math.random() * WORDS.length);
+    if (out.includes(i) || (used && used['w' + i] && guard < 400)) continue;
+    out.push(i);
+  }
+  return out;
+}
+
+function onStart(r, l) {
+  room = r; lobby = l; st = r.state; transKey = ''; lastPhaseKey = ''; chatSig = ''; pending.clear();
+  $('lobbyWrap').hidden = true; $('game').hidden = false;
+  model = { turn: -1, strokes: [], seq: 0 }; rs = { turn: -1, game: 0, ids: [], counts: {} };
+  offs.push(r.onState(s => { st = s; onState(); }));
+  offs.push(r.onPlayers(() => { renderPlayers(); renderTop(); }));
+  offs.push(r.onEvent(onEvent));
+  timers.push(setInterval(hostTick, 300), setInterval(uiTick, 250), setInterval(flush, 70));
+  fit(); requestAnimationFrame(fit);
+}
+function onStop() {
+  offs.forEach(f => f()); offs = []; timers.forEach(clearInterval); timers = [];
+  cur = null; room = null; st = null;
+  $('game').hidden = true; $('lobbyWrap').hidden = false; $('ogResult').hidden = true;
+}
+
+// ---------------- host logic ----------------
+const W = () => (st && st.word >= 0 ? WORDS[st.word] : null);
+const present = u => !!(room && room.players[u]);
+function guessers() { return (st.order || []).filter(u => u !== st.drawer && present(u)); }
+
+function hostTick() {
+  if (!room || !st || !room.isHost()) return;
+  if (pending.size) { const list = [...pending]; pending.clear(); for (const [k, ev] of list) handleEvent(ev, k); }
+  const key = st.game + ':' + st.turn + ':' + st.phase;
+  if (key === transKey) return; // waiting for our last transition to land
+  const now = room.now();
+  if (st.phase === 'choose') {
+    if (!present(st.drawer)) return go(key, nextTurn);
+    if (now >= st.deadline) return go(key, () => startDraw(st.choices[Math.floor(Math.random() * st.choices.length)]));
+  } else if (st.phase === 'draw') {
+    if (!present(st.drawer)) return go(key, () => endTurn('left'));
+    const gs = guessers();
+    if (now >= st.deadline) return go(key, () => endTurn('time'));
+    if (!gs.length || gs.every(u => st.correct && st.correct[u])) return go(key, () => endTurn('all'));
+  } else if (st.phase === 'reveal') {
+    if (now >= st.deadline) return go(key, nextTurn);
+  }
+}
+function go(key, fn) { transKey = key; fn(); }
+
+function sysChat(text) { return { k: 'sys', m: text, t: room.now() }; }
+function nextTurn() {
+  const order = st.order || [], n = order.length;
+  if (order.filter(present).length < 2) return finish();
+  let t = st.turn + 1;
+  while (t < st.total && !present(order[t % n])) t++;
+  if (t >= st.total) return finish();
+  const now = room.now();
+  room.updateState({ phase: 'choose', turn: t, drawer: order[t % n], choices: pick3(st.used), word: -1, turnStart: now, deadline: now + CHOOSE_MS,
+    correct: null, gain: null, strokes: null });
+}
+function startDraw(i) {
+  if (i == null) i = pick3(st.used)[0];
+  const now = room.now();
+  room.updateState({ phase: 'draw', word: i, drawStart: now, deadline: now + DRAW_MS, ['used/w' + i]: true });
+}
+function endTurn(why) {
+  const w = W();
+  const msg = why === 'left' ? `描く人が抜けました。お題は「${w ? w.w : '?'}」でした` : `お題は「${w ? w.w : '?'}」でした`;
+  room.updateState({ phase: 'reveal', deadline: room.now() + REVEAL_MS, ['chat/z' + st.game.toString(36) + '_' + st.turn]: sysChat(msg) });
+}
+function finish() { room.updateState({ phase: 'result', deadline: 0 }); }
+
+function onEvent(ev, key) {
+  if (!room) return;
+  if (!room.isHost()) { pending.set(key, ev); if (pending.size > 60) pending.delete(pending.keys().next().value); return; }
+  handleEvent(ev, key);
+}
+function handleEvent(ev, key) {
+  room.removeEvent(key);
+  if (!st || !ev || ev.t < (st.turnStart || 0)) return;
+  const u = ev.from;
+  if (!present(u)) return;
+  if (ev.type === 'pick') {
+    const d = ev.data || {};
+    if (st.phase === 'choose' && u === st.drawer && d.turn === st.turn && st.choices && st.choices[d.i] != null) {
+      transKey = st.game + ':' + st.turn + ':choose';
+      startDraw(st.choices[d.i]);
+    }
+    return;
+  }
+  if (ev.type !== 'guess') return;
+  const text = String(ev.data || '').replace(/\s+/g, ' ').trim().slice(0, 30);
+  if (!text || (st.chat && st.chat[key])) return;
+  if (st.phase !== 'draw') return addChat(key, { k: 'm', u, m: text, t: ev.t });
+  if (u === st.drawer || (st.correct && st.correct[u])) return addChat(key, { k: 'sec', u, m: text, t: ev.t });
+  const w = W(), g = norm(text);
+  if (w && g && w.n.includes(g)) {
+    const now = room.now();
+    const rank = Object.keys(st.correct || {}).length;
+    const remain = Math.max(0, st.deadline - now);
+    const pts = Math.max(20, Math.round(40 + 60 * remain / DRAW_MS) - rank * 5);
+    const dpts = 25;
+    const sc = st.scores || {}, gain = st.gain || {};
+    const patch = {
+      ['correct/' + u]: { p: pts, r: rank, t: now },
+      ['scores/' + u]: (sc[u] || 0) + pts, ['gain/' + u]: pts,
+      ['chat/' + key]: { k: 'ok', u, t: ev.t },
+    };
+    if (present(st.drawer)) { patch['scores/' + st.drawer] = (sc[st.drawer] || 0) + dpts; patch['gain/' + st.drawer] = (gain[st.drawer] || 0) + dpts; }
+    room.updateState(patch);
+    return;
+  }
+  const near = w && g.length >= 2 && w.n.some(a => a.length >= 3 && lev(a, g) === 1);
+  addChat(key, { k: near ? 'near' : 'm', u, m: text, t: ev.t });
+}
+function addChat(key, obj) {
+  const patch = { ['chat/' + key]: obj };
+  const ks = Object.keys(st.chat || {});
+  if (ks.length >= 50) ks.sort((a, b) => st.chat[a].t - st.chat[b].t).slice(0, ks.length - 49).forEach(k => { patch['chat/' + k] = null; });
+  room.updateState(patch);
+}
+
+// ---------------- view ----------------
+function pname(u) { const p = (room && room.players[u]) || (st && st.names && st.names[u]); return p ? (p.name || p.n) : '???'; }
+function pcolor(u) { const p = (room && room.players[u]) || (st && st.names && st.names[u]); return p ? (p.color || p.c) : '#ccc'; }
+const amDrawer = () => st && room && st.drawer === room.uid;
+const amCorrect = () => !!(st && st.correct && room && st.correct[room.uid]);
+
+let lastPhaseKey = '';
+function onState() {
+  if (!room) return;
+  if (!st) return;
+  const pk = st.game + ':' + st.turn + ':' + st.phase;
+  if (pk !== lastPhaseKey) {
+    const prevTurn = lastPhaseKey.split(':').slice(0, 2).join(':');
+    lastPhaseKey = pk;
+    if (prevTurn !== st.game + ':' + st.turn) { endLocalStroke(); model = { turn: st.turn, game: st.game, strokes: [], seq: 0 }; }
+    renderOverlay(); renderTools();
+    if (st.phase === 'draw' && amDrawer()) lobby.toast('あなたが描く番です！');
+  }
+  renderCanvas(false);
+  renderTop(); renderPlayers(); renderChat(); renderResult();
+  if (st.phase === 'reveal' || st.phase === 'result') renderOverlay();
+}
+
+function hintText() {
+  const w = W(); if (!w) return '';
+  const chars = Array.from(w.w);
+  const idx = chars.map((c, i) => i).filter(i => chars[i] !== 'ー');
+  // deterministic shuffle
+  let seed = (st.turn + 1) * 7919 + st.word * 104729 + (st.game % 9973);
+  const rnd = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; };
+  for (let i = idx.length - 1; i > 0; i--) { const j = Math.floor(rnd() * (i + 1)); [idx[i], idx[j]] = [idx[j], idx[i]]; }
+  const frac = 1 - Math.max(0, st.deadline - room.now()) / DRAW_MS;
+  let k = frac >= 0.5 ? 1 : 0;
+  if (frac >= 0.75 && idx.length >= 4) k = 2;
+  k = Math.min(k, Math.max(0, idx.length - 1));
+  const show = new Set(idx.slice(0, k));
+  return chars.map((c, i) => (c === 'ー' || show.has(i)) ? esc(c) : '＿').join(' ');
+}
+
+function renderTop() {
+  if (!st || !room) return;
+  const turnNo = Math.min(st.turn + 1, st.total);
+  $('ogTurn').innerHTML = `ターン ${turnNo} / ${st.total}<br>${esc(pname(st.drawer))} さんの番`;
+  const w = W();
+  let html = '';
+  if (st.phase === 'choose') html = amDrawer() ? '<span class="lbl">お題を選んでね</span>' : `<span class="lbl">${esc(pname(st.drawer))} さんがお題を選んでいます…</span>`;
+  else if (st.phase === 'draw') {
+    if (amDrawer() || amCorrect()) html = `<span class="lbl">お題</span>${esc(w ? w.w : '')}` + (amCorrect() ? '<small>正解！</small>' : '');
+    else html = hintText() + `<small>${w ? Array.from(w.w).length : 0} 文字</small>`;
+  } else if (st.phase === 'reveal') html = `<span class="lbl">答え</span>${esc(w ? w.w : '')}`;
+  else if (st.phase === 'result') html = '<span class="lbl">ゲーム終了！</span>';
+  if ($('ogWord').innerHTML !== html) $('ogWord').innerHTML = html;
+  uiTick();
+}
+let lastHint = '';
+function uiTick() {
+  if (!st || !room) return;
+  const left = Math.max(0, Math.ceil((st.deadline - room.now()) / 1000));
+  const el = $('ogTimer');
+  const txt = st.phase === 'result' ? '--' : String(left);
+  if (el.textContent !== txt) el.textContent = txt;
+  el.classList.toggle('warn', st.phase === 'draw' && left <= 10);
+  if (st.phase === 'draw' && !amDrawer() && !amCorrect()) { const h = hintText(); if (h !== lastHint) { lastHint = h; renderTop(); } }
+}
+
+function renderPlayers() {
+  if (!st || !room) return;
+  const ids = (st.order || []).filter(present);
+  const sc = st.scores || {};
+  ids.sort((a, b) => (sc[b] || 0) - (sc[a] || 0));
+  const html = ids.map(u => {
+    const tags = [];
+    if (u === st.drawer && st.phase !== 'result') tags.push('<span class="og-tag">描く人</span>');
+    if (st.correct && st.correct[u] && st.phase !== 'result') tags.push('<span class="og-tag ok">正解</span>');
+    return `<div class="og-p ${u === room.uid ? 'me' : ''}"><span class="dot" style="background:${pcolor(u)}"></span><span class="nm">${esc(pname(u))}</span>${tags.join('')}<span class="sc">${sc[u] || 0}</span></div>`;
+  }).join('');
+  if ($('ogPlayers').innerHTML !== html) $('ogPlayers').innerHTML = html;
+}
+
+let chatSig = '';
+function renderChat() {
+  const chat = (st && st.chat) || {};
+  const me = room.uid;
+  const canSeeSec = st.phase !== 'draw' || amDrawer() || amCorrect();
+  const list = Object.keys(chat).map(k => chat[k]).filter(Boolean).sort((a, b) => a.t - b.t);
+  const html = list.map(e => {
+    if (e.k === 'sys') return `<div class="sys">${esc(e.m)}</div>`;
+    if (e.k === 'ok') return `<div class="ok">${esc(pname(e.u))} さんが正解！</div>`;
+    if (e.k === 'sec') {
+      if (!(canSeeSec || e.u === me || e.t < st.turnStart)) return '';
+      return `<div class="m sec"><b style="color:${pcolor(e.u)}">${esc(pname(e.u))}</b>${esc(e.m)}</div>`;
+    }
+    const near = e.k === 'near' && e.u === me ? '<span class="near">おしい！</span>' : '';
+    return `<div class="m"><b style="color:${pcolor(e.u)}">${esc(pname(e.u))}</b>${esc(e.m)}${near}</div>`;
+  }).join('');
+  if (html !== chatSig) {
+    chatSig = html;
+    const log = $('ogLog');
+    log.innerHTML = html;
+    log.scrollTop = log.scrollHeight;
+  }
+  const inp = $('ogInput');
+  if (st.phase === 'draw' && amDrawer()) { inp.disabled = true; inp.placeholder = 'あなたが描く番です'; }
+  else { inp.disabled = false; inp.placeholder = st.phase === 'draw' ? (amCorrect() ? '正解した人と描く人だけに見えます' : '答えを入力') : 'チャット'; }
+}
+$('ogForm').addEventListener('submit', e => {
+  e.preventDefault();
+  const v = $('ogInput').value.trim();
+  if (!v || !room) return;
+  room.send('guess', v.slice(0, 30));
+  $('ogInput').value = '';
+});
+
+function renderOverlay() {
+  const ov = $('ogOv');
+  if (!st) { ov.hidden = true; return; }
+  let html = '';
+  if (st.phase === 'choose') {
+    if (amDrawer()) {
+      html = `<div class="in"><h2>描くお題を選んでね</h2><div class="og-choices">${(st.choices || []).map((wi, i) => `<button class="btn" type="button" data-pick="${i}">${esc(WORDS[wi].w)}</button>`).join('')}</div><p class="small muted">選ばないと自動で決まります</p></div>`;
+    } else {
+      html = `<div class="in"><span class="dot" style="width:56px;height:56px;border-radius:50%;background:${pcolor(st.drawer)}"></span><h2>${esc(pname(st.drawer))} さんが<br>お題を選んでいます…</h2></div>`;
+    }
+  } else if (st.phase === 'reveal') {
+    const w = W(); const gain = st.gain || {};
+    const gs = Object.keys(gain).filter(u => gain[u]).sort((a, b) => gain[b] - gain[a]);
+    html = `<div class="in"><p class="muted">答えは</p><div class="big">${esc(w ? w.w : '?')}</div>` +
+      (gs.length ? `<div class="og-gains">${gs.map(u => `<span class="chip"><i style="background:${pcolor(u)}"></i>${esc(pname(u))} <b>+${gain[u]}</b></span>`).join('')}</div>` : '<p class="muted">だれも当てられませんでした…</p>') + '</div>';
+  }
+  ov.hidden = !html;
+  if (ov.dataset.sig !== html) { ov.dataset.sig = html; ov.innerHTML = html; }
+}
+$('ogOv').addEventListener('click', e => {
+  const b = e.target.closest('[data-pick]');
+  if (!b || !st || !amDrawer() || st.phase !== 'choose') return;
+  room.send('pick', { turn: st.turn, i: Number(b.dataset.pick) });
+  $('ogOv').querySelectorAll('button').forEach(x => { x.disabled = true; });
+});
+
+function renderResult() {
+  const el = $('ogResult');
+  if (!st || st.phase !== 'result') { el.hidden = true; return; }
+  const sc = st.scores || {};
+  const ids = Object.keys(st.names || {}).sort((a, b) => (sc[b] || 0) - (sc[a] || 0));
+  let rank = 0, prev = null;
+  const rows = ids.map((u, i) => { if (sc[u] !== prev) { rank = i + 1; prev = sc[u]; }
+    return `<div class="r ${rank === 1 ? 'first' : ''}"><span class="no">${rank}</span><span class="dot" style="background:${pcolor(u)}"></span><span class="nm">${esc(pname(u))}${u === room.uid ? '（あなた）' : ''}${present(u) ? '' : ' <span class="small muted">退出</span>'}</span><span class="pt">${sc[u] || 0}</span></div>`; }).join('');
+  const host = room.isHost();
+  const html = `<div class="card"><h2>結果発表</h2><div class="og-rank">${rows}</div>` +
+    (host ? `<div class="row"><button class="btn big" type="button" id="ogAgain">もう一回</button><button class="btn ghost" type="button" id="ogBack">部屋にもどる</button></div>` : '<p class="muted small">ホストの操作を待っています</p>') + '</div>';
+  if (el.dataset.sig !== html) { el.dataset.sig = html; el.innerHTML = html; }
+  el.hidden = false;
+}
+$('ogResult').addEventListener('click', e => {
+  if (!room || !room.isHost()) return;
+  if (e.target.id === 'ogBack') lobby.endGame();
+  if (e.target.id === 'ogAgain') {
+    if (room.playerIds().length < 2) { lobby.toast('人数が足りません'); return; }
+    room.clearEvents(); room.setState(initialState(room));
+  }
+});
+
+// ---------------- tools ----------------
+let tool = { c: COLORS[0], s: 1, er: false };
+function renderTools() {
+  const show = !!(st && st.phase === 'draw' && amDrawer());
+  $('ogTools').hidden = !show;
+  $('ogBox').classList.toggle('can-draw', show);
+  if (!show) return;
+  $('ogTools').innerHTML =
+    COLORS.map(c => `<button type="button" class="og-sw ${!tool.er && tool.c === c ? 'on' : ''}" data-c="${c}" style="background:${c}" aria-label="色"></button>`).join('') +
+    '<span class="sep"></span>' +
+    SIZES.map((s, i) => `<button type="button" class="og-tb ${tool.s === i ? 'on' : ''}" data-s="${i}" aria-label="太さ ${i + 1}"><i style="width:${6 + i * 6}px;height:${6 + i * 6}px"></i></button>`).join('') +
+    '<span class="sep"></span>' +
+    `<button type="button" class="og-tb ${tool.er ? 'on' : ''}" data-t="er">消しゴム</button><button type="button" class="og-tb" data-t="undo">戻す</button><button type="button" class="og-tb" data-t="clear">全消し</button>`;
+  requestAnimationFrame(fit);
+}
+$('ogTools').addEventListener('click', e => {
+  const b = e.target.closest('button'); if (!b) return;
+  if (b.dataset.c) { tool.c = b.dataset.c; tool.er = false; }
+  else if (b.dataset.s) tool.s = Number(b.dataset.s);
+  else if (b.dataset.t === 'er') tool.er = !tool.er;
+  else if (b.dataset.t === 'undo') undo();
+  else if (b.dataset.t === 'clear') clearAll();
+  renderTools();
+});
+
+// ---------------- canvas ----------------
+const cv = $('ogCanvas'), ctx = cv.getContext('2d');
+let model = { turn: -1, strokes: [], seq: 0 };   // drawer's own strokes
+let rs = { turn: -1, game: 0, ids: [], counts: {} }; // what has been rendered from state
+let cur = null, curPid = null;
+
+function fit() {
+  const box = $('ogFit'); if (!box || $('game').hidden) return;
+  const r = box.getBoundingClientRect();
+  let w = r.width, h = w * 3 / 4;
+  if (h > r.height) { h = r.height; w = h * 4 / 3; }
+  w = Math.max(80, Math.floor(w)); h = Math.max(60, Math.floor(w * 3 / 4));
+  const b = $('ogBox');
+  b.style.width = w + 'px'; b.style.height = h + 'px';
+  const dpr = Math.min(2.5, window.devicePixelRatio || 1);
+  const pw = Math.round(w * dpr), ph = Math.round(h * dpr);
+  if (cv.width !== pw || cv.height !== ph) { cv.width = pw; cv.height = ph; renderCanvas(true); }
+}
+new ResizeObserver(() => fit()).observe($('ogFit'));
+window.addEventListener('resize', fit);
+
+function clearCanvas() {
+  ctx.setTransform(1, 0, 0, 1, 0, 0);
+  ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, cv.width, cv.height);
+  ctx.setTransform(cv.width / VW, 0, 0, cv.height / VH, 0, 0);
+}
+function flat(p) {
+  if (!p) return [];
+  if (Array.isArray(p) && typeof p[0] === 'number') return p;
+  const chunks = Array.isArray(p) ? p : Object.keys(p).sort((a, b) => a - b).map(k => p[k]);
+  const out = [];
+  for (const c of chunks) if (c) for (const v of c) out.push(v);
+  return out;
+}
+// draw points P (flat [x,y,...]) of a stroke, continuing after `from` already-drawn points
+function drawStroke(c, w, P, from) {
+  const n = P.length >> 1; if (!n) return;
+  ctx.strokeStyle = c; ctx.fillStyle = c; ctx.lineWidth = w; ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+  const X = i => P[i * 2], Y = i => P[i * 2 + 1];
+  const MX = i => (X(i) + X(i + 1)) / 2, MY = i => (Y(i) + Y(i + 1)) / 2;
+  if (n === 1) { if (from === 0) { ctx.beginPath(); ctx.arc(X(0), Y(0), w / 2, 0, Math.PI * 2); ctx.fill(); } return; }
+  const start = Math.max(0, from - 1);
+  ctx.beginPath();
+  if (start === 0) { ctx.moveTo(X(0), Y(0)); ctx.lineTo(MX(0), MY(0)); }
+  else ctx.moveTo(MX(start - 1), MY(start - 1));
+  for (let i = Math.max(1, start); i <= n - 2; i++) ctx.quadraticCurveTo(X(i), Y(i), MX(i), MY(i));
+  ctx.lineTo(X(n - 1), Y(n - 1));
+  ctx.stroke();
+}
+const useModel = () => st && amDrawer() && model.turn === st.turn && model.game === st.game;
+function renderCanvas(force) {
+  if (!st || !room) return;
+  if (useModel()) {
+    if (force) { clearCanvas(); for (const s of model.strokes) { drawStroke(s.c, s.w, s.p, 0); s.drawn = s.p.length >> 1; } }
+    rs.turn = -1; // force full redraw if we ever switch back to state rendering
+    return;
+  }
+  const all = st.strokes || {};
+  const pre = 't' + st.turn + '_';
+  const ids = Object.keys(all).filter(k => k.startsWith(pre)).sort();
+  let full = force || rs.turn !== st.turn || rs.game !== st.game;
+  if (!full) for (let i = 0; i < rs.ids.length; i++) if (ids[i] !== rs.ids[i]) { full = true; break; }
+  if (full) { clearCanvas(); rs = { turn: st.turn, game: st.game, ids: [], counts: {} }; }
+  for (const id of ids) {
+    const s = all[id]; if (!s) continue;
+    const P = flat(s.p);
+    const from = rs.counts[id] || 0;
+    if ((P.length >> 1) > from) { drawStroke(s.c || '#1b1f3a', s.w || 10, P, from); rs.counts[id] = P.length >> 1; }
+  }
+  rs.ids = ids;
+}
+
+function canDraw() { return !!(room && st && st.phase === 'draw' && amDrawer() && room.now() < st.deadline); }
+function toNorm(e) {
+  const r = cv.getBoundingClientRect();
+  return [Math.round(Math.min(1, Math.max(0, (e.clientX - r.left) / r.width)) * VW), Math.round(Math.min(1, Math.max(0, (e.clientY - r.top) / r.height)) * VH)];
+}
+function addPt(e) {
+  const [x, y] = toNorm(e); const p = cur.p, n = p.length;
+  if (n && Math.abs(p[n - 2] - x) + Math.abs(p[n - 1] - y) < 2) return;
+  p.push(x, y);
+}
+cv.addEventListener('pointerdown', e => {
+  if (!canDraw() || cur) return;
+  if (model.turn !== st.turn || model.game !== st.game) model = { turn: st.turn, game: st.game, strokes: [], seq: 0 };
+  e.preventDefault();
+  try { cv.setPointerCapture(e.pointerId); } catch (_) {}
+  curPid = e.pointerId;
+  const w = tool.er ? SIZES[tool.s] * 2.5 : SIZES[tool.s];
+  cur = { id: 't' + st.turn + '_' + String(model.seq++).padStart(4, '0'), c: tool.er ? '#ffffff' : tool.c, w, p: [], sent: 0, chunk: 0, drawn: 0 };
+  model.strokes.push(cur);
+  addPt(e); drawLocal(cur);
+});
+cv.addEventListener('pointermove', e => {
+  if (!cur || e.pointerId !== curPid) return;
+  e.preventDefault();
+  const list = e.getCoalescedEvents ? e.getCoalescedEvents() : null;
+  if (list && list.length) for (const ev of list) addPt(ev); else addPt(e);
+  drawLocal(cur);
+});
+function endLocalStroke() { if (cur) { flush(); cur = null; curPid = null; } }
+cv.addEventListener('pointerup', e => { if (e.pointerId === curPid) endLocalStroke(); });
+cv.addEventListener('pointercancel', e => { if (e.pointerId === curPid) endLocalStroke(); });
+cv.addEventListener('contextmenu', e => e.preventDefault());
+function drawLocal(s) { const n = s.p.length >> 1; if (n > s.drawn) { drawStroke(s.c, s.w, s.p, s.drawn); s.drawn = n; } }
+
+function flush() {
+  if (!room || !st || st.phase !== 'draw' || !amDrawer() || model.turn !== st.turn || model.game !== st.game) return;
+  const patch = {}; let any = false;
+  for (const s of model.strokes) {
+    const n = s.p.length >> 1;
+    if (n <= s.sent) continue;
+    const base = 'strokes/' + s.id;
+    if (s.chunk === 0) { patch[base + '/c'] = s.c; patch[base + '/w'] = s.w; }
+    patch[base + '/p/' + s.chunk] = s.p.slice(s.sent * 2, n * 2);
+    s.chunk++; s.sent = n; any = true;
+  }
+  if (any) room.updateState(patch);
+}
+function undo() {
+  if (!canDraw()) return;
+  if (cur) endLocalStroke();
+  const s = model.strokes.pop(); if (!s) return;
+  if (s.sent) room.updateState({ ['strokes/' + s.id]: null });
+  renderCanvas(true);
+}
+function clearAll() {
+  if (!canDraw()) return;
+  if (cur) endLocalStroke();
+  model.strokes = [];
+  room.updateState({ strokes: null });
+  renderCanvas(true);
+}
+
+// test hook
+window.__oekaki = { get st() { return st; }, get room() { return room; }, words: WORDS, norm, model: () => model,
+  drawLine(pts) { // pts: [[x,y],...] in 0-1000/0-750 space; simulates a stroke from the drawer
+    if (!canDraw()) return false;
+    if (model.turn !== st.turn || model.game !== st.game) model = { turn: st.turn, game: st.game, strokes: [], seq: 0 };
+    const s = { id: 't' + st.turn + '_' + String(model.seq++).padStart(4, '0'), c: tool.er ? '#ffffff' : tool.c, w: SIZES[tool.s], p: pts.flat(), sent: 0, chunk: 0, drawn: 0 };
+    model.strokes.push(s); drawLocal(s); flush(); return true; } };
+})();
+</script>
+</body></html>

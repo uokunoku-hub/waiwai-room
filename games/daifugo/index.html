@@ -1,0 +1,647 @@
+<!doctype html>
+<html lang="ja"><head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<title>大富豪｜ワイワイルーム</title>
+<meta name="description" content="2〜6人で遊べるオンライン大富豪（大貧民）。CPUも入れられるので2人からでもOK。iPad・スマホ対応、登録なし・無料で遊べます。">
+<meta name="theme-color" content="#eef1fb">
+<meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes">
+<link rel="icon" href="../../icon.svg" type="image/svg+xml"><link rel="apple-touch-icon" href="../../apple-touch-icon.png"><link rel="manifest" href="../../manifest.webmanifest">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Mochiy+Pop+One&family=Zen+Kaku+Gothic+New:wght@400;700&display=swap">
+<link rel="stylesheet" href="../../shared/ui.css?v=2">
+<style>
+:root { --felt: #13704f; --felt2: #0d5a3f; --red: #d6243a; --black: #1b1f3a; --cw: clamp(46px, min(15vw, 11vh), 84px); }
+/* lobby extras */
+.dset { display: grid; gap: 10px; padding: 14px; border-radius: 14px; background: #f4f6fd; }
+.seg { display: inline-flex; gap: 6px; flex-wrap: wrap; }
+.seg button { font: inherit; font-weight: 700; font-size: 15px; padding: 6px 14px; border-radius: 999px; border: 2px solid var(--line); background: #fff; color: var(--ink); cursor: pointer; touch-action: manipulation; }
+.seg button.on { background: var(--ink); color: #fff; border-color: var(--ink); }
+.seg button:disabled { cursor: default; }
+.seg button:disabled:not(.on) { opacity: .45; }
+
+/* game */
+#game { position: fixed; inset: 0; background: radial-gradient(ellipse at 50% 40%, #1a8a61 0%, var(--felt) 45%, var(--felt2) 100%); color: #fff; overflow: hidden; }
+.dg { height: 100%; display: grid; grid-template-columns: minmax(0, 1fr); grid-template-rows: auto auto minmax(0, 1fr) auto; gap: 8px; max-width: 1100px; margin: 0 auto; padding: calc(8px + env(safe-area-inset-top, 0px)) max(10px, env(safe-area-inset-right, 0px)) calc(8px + env(safe-area-inset-bottom, 0px)) max(10px, env(safe-area-inset-left, 0px)); }
+.dh { display: flex; align-items: center; gap: 10px; }
+.dh .ttl { font-family: var(--font-display); font-size: 16px; flex: 1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.revb { font-family: var(--font-display); font-size: 14px; background: #ffb020; color: #3a2400; padding: 3px 12px; border-radius: 999px; animation: pulse 1.6s ease-in-out infinite; }
+@keyframes pulse { 50% { transform: scale(1.06); } }
+.sbtn { font: inherit; font-weight: 700; font-size: 13px; padding: 6px 14px; border-radius: 999px; border: 0; background: rgba(255,255,255,.16); color: #fff; cursor: pointer; }
+.opps { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; }
+.opp { background: rgba(0,0,0,.22); border-radius: 14px; padding: 6px 12px; display: grid; gap: 2px; min-width: 112px; position: relative; border: 2px solid transparent; }
+.opp.turn { border-color: #ffd84a; background: rgba(0,0,0,.34); box-shadow: 0 0 0 4px rgba(255,216,74,.25); }
+.opp.done { opacity: .7; }
+.opp .on { display: flex; align-items: center; gap: 6px; font-weight: 700; font-size: 14px; white-space: nowrap; }
+.opp .on .nm { max-width: 8em; overflow: hidden; text-overflow: ellipsis; }
+.opp .meta { display: flex; align-items: center; gap: 6px; font-size: 12px; }
+.mini { display: inline-block; width: 14px; height: 19px; border-radius: 3px; background: repeating-linear-gradient(45deg, #2a3a8f 0 3px, #3d50b8 3px 6px); border: 1px solid #fff; vertical-align: middle; }
+.cnt { font-family: var(--font-display); font-size: 18px; }
+.tag { font-size: 11px; font-weight: 700; padding: 1px 8px; border-radius: 999px; background: rgba(255,255,255,.2); white-space: nowrap; }
+.tag.pass { background: #5b6573; }
+.tag.fin { background: #ffb020; color: #3a2400; }
+.tag.cpu { background: rgba(255,255,255,.12); }
+.dot { width: 12px; height: 12px; border-radius: 50%; display: inline-block; flex: none; border: 1.5px solid #fff; }
+
+.table { position: relative; display: grid; place-items: center; align-content: center; gap: 8px; min-height: 0; }
+.field { display: flex; justify-content: center; align-items: center; min-height: calc(var(--cw) * 1.42); }
+.field .pcard { margin-left: calc(var(--cw) * -0.3); }
+.field .pcard:first-child { margin-left: 0; }
+.fempty { color: rgba(255,255,255,.55); font-weight: 700; border: 2px dashed rgba(255,255,255,.3); border-radius: 14px; padding: 18px 26px; }
+.fieldby { font-size: 14px; font-weight: 700; color: rgba(255,255,255,.85); min-height: 1.5em; text-align: center; }
+.flash { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%) scale(.6); font-family: var(--font-display); font-size: clamp(34px, 9vw, 64px); color: #ffd84a; text-shadow: 0 4px 0 #7a4b00, 0 8px 24px rgba(0,0,0,.4); opacity: 0; pointer-events: none; transition: opacity .2s, transform .25s; white-space: nowrap; }
+.flash.show { opacity: 1; transform: translate(-50%, -50%) scale(1); }
+.dlog { font-size: 12px; color: rgba(255,255,255,.75); display: grid; gap: 1px; text-align: center; max-height: 3.2em; overflow: hidden; }
+
+.mine { min-width: 0; display: grid; gap: 6px; background: rgba(0,0,0,.2); border-radius: 18px; padding: 8px 10px 10px; }
+.mybar { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; font-weight: 700; font-size: 14px; min-height: 26px; }
+.mybar .yt { background: #ffd84a; color: #3a2400; border-radius: 999px; padding: 2px 12px; font-family: var(--font-display); font-weight: 400; }
+.mybar .tm { margin-left: auto; font-variant-numeric: tabular-nums; color: rgba(255,255,255,.8); }
+.hand { min-width: 0; display: flex; justify-content: center; align-items: flex-end; padding-top: 22px; min-height: calc(var(--cw) * 1.42 + 26px); }
+.hand .pcard { cursor: pointer; transition: transform .12s ease, filter .12s; transform-origin: 50% 120%; }
+.hand .pcard.sel { transform: translateY(-20px) rotate(var(--rot, 0deg)); box-shadow: 0 0 0 3px #ffd84a, 0 8px 16px rgba(0,0,0,.35); }
+.hand .pcard.dim { filter: brightness(.62) saturate(.7); }
+.ctrl { display: flex; gap: 10px; justify-content: center; }
+.ctrl .btn { min-width: 120px; }
+.ctrl .btn.ghost { color: #fff; box-shadow: inset 0 0 0 2px rgba(255,255,255,.5); }
+.hint { text-align: center; font-size: 13px; color: rgba(255,255,255,.85); min-height: 1.4em; }
+
+/* cards */
+.pcard { width: var(--cw); height: calc(var(--cw) * 1.42); border-radius: calc(var(--cw) * .12); background: #fff; color: var(--black); position: relative; flex: none; box-shadow: 0 2px 6px rgba(0,0,0,.3); user-select: none; -webkit-user-select: none; font-family: var(--font-body); border: 1px solid #d9dbe6; }
+.pcard.red { color: var(--red); }
+.pcard .ix { position: absolute; left: 7%; top: 4%; display: grid; justify-items: center; line-height: .95; font-weight: 700; }
+.pcard .ix b { font-size: calc(var(--cw) * .3); font-family: var(--font-display); font-weight: 400; letter-spacing: -.04em; }
+.pcard .ix i { font-style: normal; font-size: calc(var(--cw) * .24); }
+.pcard .pip { position: absolute; right: 8%; bottom: 6%; font-size: calc(var(--cw) * .52); line-height: 1; }
+.pcard.joker { background: linear-gradient(160deg, #fff 0%, #fff3c4 100%); }
+.pcard.joker .jk { position: absolute; inset: 0; display: grid; place-items: center; font-family: var(--font-display); font-size: calc(var(--cw) * .2); color: #a35cff; writing-mode: vertical-rl; letter-spacing: .05em; }
+.pcard.joker .star { position: absolute; left: 8%; top: 5%; color: #ff4d5e; font-size: calc(var(--cw) * .26); }
+
+/* overlays */
+.overlay { position: fixed; inset: 0; background: rgba(8,20,14,.6); display: grid; place-items: center; z-index: 40; padding: 16px; }
+.ocard { background: #fff; color: var(--ink); border-radius: 20px; padding: 22px; width: min(520px, 100%); max-height: calc(100dvh - 32px); overflow-y: auto; display: grid; gap: 14px; box-shadow: 0 20px 60px rgba(0,0,0,.4); }
+.ocard h2 { text-align: center; }
+.stand { display: grid; gap: 6px; }
+.srow { display: grid; grid-template-columns: 2.2em 1fr auto auto; align-items: center; gap: 8px; padding: 6px 10px; border-radius: 12px; background: #f4f6fd; font-weight: 700; }
+.srow.me { box-shadow: inset 0 0 0 2px var(--ink); }
+.srow .pl { font-family: var(--font-display); text-align: center; }
+.srow .tt { font-size: 13px; color: var(--muted); }
+.srow .pt { font-family: var(--font-display); }
+.rulelist { margin: 0; padding-left: 1.2em; display: grid; gap: 6px; font-size: 14px; }
+.oact { display: flex; gap: 10px; flex-wrap: wrap; justify-content: center; }
+.note { text-align: center; color: var(--muted); font-size: 13px; }
+
+@media (max-height: 560px) {
+  :root { --cw: clamp(40px, min(9vw, 13vh), 60px); }
+  .dg { gap: 4px; padding-top: calc(4px + env(safe-area-inset-top, 0px)); padding-bottom: calc(4px + env(safe-area-inset-bottom, 0px)); }
+  .dh .ttl { font-size: 14px; }
+  .opps { gap: 6px; flex-wrap: nowrap; overflow-x: auto; justify-content: safe center; scrollbar-width: none; }
+  .opp { flex: none; padding: 2px 10px; min-width: 0; display: flex; align-items: center; gap: 8px; }
+  .opp .tag.cpu { display: none; }
+  .cnt { font-size: 15px; }
+  .field { --cw: clamp(32px, 10vh, 46px); }
+  .table { gap: 2px; }
+  .fieldby { display: none; }
+  .hand { padding-top: 14px; min-height: calc(var(--cw) * 1.42 + 16px); }
+  .mine { padding: 4px 8px 6px; gap: 3px; }
+  .mybar { min-height: 22px; font-size: 13px; }
+  .ctrl .btn { padding: 6px 18px; font-size: 15px; min-width: 100px; }
+  .hint { font-size: 12px; min-height: 1.2em; }
+  .dlog { display: none; }
+}
+@media (prefers-reduced-motion: reduce) { .revb { animation: none; } .hand .pcard, .flash { transition: none; } }
+</style>
+</head><body>
+<div class="wrap" id="lobbyWrap"><div class="topbar"><a class="home" href="../../">← ワイワイルーム</a></div><div id="lobby"></div></div>
+<div id="game" hidden>
+  <div class="dg">
+    <header class="dh"><span class="ttl" id="dTitle"></span><span class="revb" id="dRev" hidden>革命中</span><button class="sbtn" id="dRulesBtn" type="button">ルール</button></header>
+    <div class="opps" id="dOpps"></div>
+    <div class="table">
+      <div class="field" id="dField"></div>
+      <div class="fieldby" id="dFieldBy"></div>
+      <div class="dlog" id="dLog"></div>
+      <div class="flash" id="dFlash"></div>
+    </div>
+    <div class="mine">
+      <div class="mybar" id="dBar"></div>
+      <div class="hand" id="dHand"></div>
+      <div class="ctrl"><button class="btn big" id="dPlay" type="button">出す</button><button class="btn ghost big" id="dPass" type="button">パス</button></div>
+      <div class="hint" id="dHint"></div>
+    </div>
+  </div>
+  <div class="overlay" id="dOver" hidden><div class="ocard" id="dOcard"></div></div>
+  <div class="overlay" id="dRules" hidden><div class="ocard"><h2>ルール</h2><ul class="rulelist" id="dRuleList"></ul><div class="oact"><button class="btn" type="button" id="dRulesClose">とじる</button></div></div></div>
+</div>
+<script src="../../shared/config.js?v=2"></script><script src="../../shared/net.js?v=2"></script><script src="../../shared/lobby.js?v=2"></script>
+<script>
+(function () {
+  'use strict';
+  const esc = Lobby.esc;
+  const $ = id => document.getElementById(id);
+  const clone = v => (v == null ? null : JSON.parse(JSON.stringify(v)));
+  const shuffle = a => { for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
+
+  const RULES = [
+    'ジョーカー1枚を入れた53枚で遊びます。強さは 3 < 4 < … < K < A < 2 < ジョーカー。',
+    '場と同じ枚数・同じ形（1枚／ペア／3枚／4枚、または階段）で、より強いカードを出せます。',
+    '階段：同じマークで3枚以上の連番（例 ♥5-6-7）。ジョーカーは1枚分の代わりになります。',
+    'ジョーカーはペアなどの代わりにも使えます。ジョーカー1枚はどの1枚より強いですが、♠3だけはジョーカー1枚に勝てます（スペ3返し・場が流れます）。',
+    '8切り：8を含むカードを出すと場が流れ、出した人からもう一度始めます。',
+    '革命：同じ数字4枚以上（ジョーカー込み可）を出すと強さが逆になります。もう一度革命すると元に戻ります。階段では革命は起きません。',
+    'パスした人は、場が流れるまで出せません。全員がパスすると場が流れ、最後に出した人から始めます。',
+    '早くあがった順に 大富豪・富豪・平民・貧民・大貧民（人数に合わせて変わります）。',
+    '2ラウンド目から、大貧民は大富豪に一番強いカード2枚、貧民は富豪に1枚を渡し、大富豪・富豪は好きなカードを同じ枚数返します。',
+    '1ラウンド目は♦3を持っている人から、2ラウンド目からは大貧民から始めます。しばり・都落ち・反則あがりはありません。',
+    '得点：大富豪3点・富豪2点・平民1点・貧民と大貧民0点。合計点で順位を決めます。持ち時間は1手60秒（過ぎるとCPUが代わりに出します）。',
+  ];
+  const CPU_NAMES = ['CPUたろう', 'CPUはなこ', 'CPUじろう', 'CPUさくら', 'CPUごろう'];
+  const CPU_COLORS = ['#8c6a4f', '#5b6573', '#c9d53a', '#2ec5e8', '#a35cff'];
+  const TURN_SEC = 60, EX_SEC = 45, CPU_MS = 1100, ROUNDEND_SEC = 15;
+
+  // ================= rules engine (pure) =================
+  const SUITS = 'SHDC';
+  const SUIT_CH = { S: '♠', H: '♥', D: '♦', C: '♣' };
+  const RANK_CH = r => ({ 11: 'J', 12: 'Q', 13: 'K', 14: 'A', 15: '2' }[r] || String(r));
+  const isJ = c => c === 'JK';
+  const rk = c => (isJ(c) ? 16 : +c.slice(1));
+  const st = c => c[0];
+  const suitIdx = c => (isJ(c) ? 9 : SUITS.indexOf(st(c)));
+  const sortHand = h => h.slice().sort((a, b) => rk(a) - rk(b) || suitIdx(a) - suitIdx(b));
+  const cardName = c => (isJ(c) ? 'ジョーカー' : SUIT_CH[st(c)] + RANK_CH(rk(c)));
+  function deck() { const d = ['JK']; for (const s of SUITS) for (let r = 3; r <= 15; r++) d.push(s + r); return d; }
+
+  // All interpretations of a set of cards as a play.
+  function analyze(cards) {
+    const n = cards.length; if (!n) return [];
+    const js = cards.filter(isJ).length; const nat = cards.filter(c => !isJ(c));
+    const has8 = nat.some(c => rk(c) === 8);
+    if (n === 1) return [js ? { type: 'set', n: 1, r: 16, js: true, has8: false } : { type: 'set', n: 1, r: rk(cards[0]), has8 }];
+    if (js > 1 || !nat.length) return [];
+    const out = [];
+    if (nat.every(c => rk(c) === rk(nat[0]))) out.push({ type: 'set', n, r: rk(nat[0]), has8, revo: n >= 4 });
+    if (n >= 3 && nat.every(c => st(c) === st(nat[0]))) {
+      const ks = nat.map(rk).sort((a, b) => a - b);
+      if (new Set(ks).size === ks.length) {
+        const lo = ks[0], hi = ks[ks.length - 1]; const gaps = hi - lo + 1 - ks.length;
+        if (gaps <= js) {
+          const extra = js - gaps;
+          if (extra === 0) out.push({ type: 'seq', n, r: lo, suit: st(nat[0]), has8 });
+          else { if (lo - 1 >= 3) out.push({ type: 'seq', n, r: lo - 1, suit: st(nat[0]), has8 }); if (hi + 1 <= 15) out.push({ type: 'seq', n, r: lo, suit: st(nat[0]), has8 }); }
+        }
+      }
+    }
+    return out;
+  }
+  function beats(p, f, rev, cards) {
+    if (!f) return true;
+    if (p.type !== f.type || p.n !== f.n) return false;
+    if (p.type === 'set' && p.n === 1) {
+      if (f.js) return cards.length === 1 && cards[0] === 'S3';
+      if (p.js) return true;
+    }
+    return rev ? p.r < f.r : p.r > f.r;
+  }
+  // best legal interpretation of `cards` on field `f` (null = illegal)
+  function judge(cards, f, rev) {
+    const ok = analyze(cards).filter(p => beats(p, f, rev, cards));
+    if (!ok.length) return null;
+    ok.sort((a, b) => (rev ? a.r - b.r : b.r - a.r));
+    return ok[0];
+  }
+  function genPlays(hand, n) {
+    const J = hand.includes('JK'); const out = []; const by = {};
+    for (const c of hand) if (!isJ(c)) (by[rk(c)] = by[rk(c)] || []).push(c);
+    for (const r in by) { const cs = by[r]; for (let k = 1; k <= cs.length; k++) { out.push(cs.slice(0, k)); if (J) out.push(cs.slice(0, k).concat('JK')); } }
+    if (J) out.push(['JK']);
+    for (const s of SUITS) {
+      const have = new Set(hand.filter(c => !isJ(c) && st(c) === s).map(rk));
+      for (let lo = 3; lo <= 13; lo++) for (let len = 3; lo + len - 1 <= 15; len++) {
+        const need = []; let miss = 0;
+        for (let r = lo; r < lo + len; r++) { if (have.has(r)) need.push(s + r); else miss++; }
+        if (miss > (J ? 1 : 0)) break;
+        out.push(miss ? need.concat('JK') : need);
+      }
+    }
+    return n ? out.filter(p => p.length === n) : out;
+  }
+  function legalPlays(hand, f, rev) {
+    const res = [];
+    for (const cards of genPlays(hand, f ? f.n : 0)) { const p = judge(cards, f, rev); if (p) res.push({ cards, p }); }
+    return res;
+  }
+  // strength value considering revolution (higher = stronger)
+  const eff = (c, rev) => (isJ(c) ? 17 : rev ? 18 - rk(c) : rk(c));
+  function cpuChoose(hand, f, rev) {
+    const plays = legalPlays(hand, f, rev);
+    if (!plays.length) return null;
+    const fin = plays.find(x => x.cards.length === hand.length); if (fin) return fin.cards;
+    const counts = {}; hand.forEach(c => { if (!isJ(c)) counts[rk(c)] = (counts[rk(c)] || 0) + 1; });
+    const nat = hand.filter(c => !isJ(c)); const avg = nat.reduce((s, c) => s + eff(c, rev), 0) / Math.max(1, nat.length);
+    let best = null, bestCost = Infinity;
+    for (const x of plays) {
+      const { cards, p } = x; const rest = hand.length - cards.length;
+      let cost = Math.max(...cards.map(c => (isJ(c) ? (p.type === 'set' && p.n > 1 ? eff(cards.find(z => !isJ(z)), rev) : 17) : eff(c, rev))));
+      if (cards.includes('JK') && rest > 2) cost += 6;
+      if (p.type === 'set' && !p.js) { const have = counts[p.r] || 0; if (have > cards.filter(c => !isJ(c)).length && have >= 2) cost += 2.5; }
+      if (p.type === 'seq') cost -= 1.5 * (p.n - 2);
+      if (!f) cost -= 1.6 * (cards.length - 1);
+      if (p.has8) cost = f ? (rest > 1 ? Math.min(cost, 9) - 2 : cost) : cost - 1;
+      if (p.revo) { const restAvg = (nat.reduce((s, c) => s + eff(c, rev), 0) - cards.filter(c => !isJ(c)).reduce((s, c) => s + eff(c, rev), 0)) / Math.max(1, rest); cost = restAvg < 9.5 ? -5 : cost + 8; }
+      if (cost < bestCost) { bestCost = cost; best = cards; }
+    }
+    if (f && bestCost >= 15 && hand.length > 4) return null; // hold 2s/joker for later
+    void avg;
+    return best;
+  }
+  function titles(n) {
+    if (n <= 3) return ['大富豪', '平民', '大貧民'].slice(0, n);
+    if (n === 4) return ['大富豪', '富豪', '貧民', '大貧民'];
+    if (n === 5) return ['大富豪', '富豪', '平民', '貧民', '大貧民'];
+    return ['大富豪', '富豪', '平民', '平民', '貧民', '大貧民'];
+  }
+  const POINTS = { '大富豪': 3, '富豪': 2, '平民': 1, '貧民': 0, '大貧民': 0 };
+
+  // ================= host logic =================
+  const hand = (S, id) => ((S.secret || {})[id] || {}).hand || [];
+  const setHand = (S, id, h) => { S.secret = S.secret || {}; S.secret[id] = { hand: sortHand(h) }; S.counts = S.counts || {}; S.counts[id] = h.length; };
+  const doneList = S => S.done || [];
+  const isDone = (S, id) => doneList(S).includes(id);
+  const pname = (S, id) => ((S.pl || {})[id] || {}).name || '？';
+  function addLog(S, text, now) { S.logN = (S.logN || 0) + 1; S.log = S.log || {}; S.log['l' + String(S.logN).padStart(5, '0')] = { t: now, text }; const ks = Object.keys(S.log).sort(); while (ks.length > 40) delete S.log[ks.shift()]; }
+  function flash(S, text, now) { S.flash = { t: now, text }; }
+
+  function newGame(room) {
+    const humans = room.playerIds().slice(0, 6);
+    const o = ((room.meta || {}).opts) || {};
+    const seatsN = Math.max(3, Math.min(6, Math.max(humans.length, o.seats || 4)));
+    const rounds = [1, 3, 5].includes(o.rounds) ? o.rounds : 3;
+    const seats = humans.slice(); const pl = {};
+    humans.forEach(u => { const p = room.players[u] || {}; pl[u] = { name: p.name || '？', color: p.color || '#999', cpu: false }; });
+    for (let i = 0; seats.length < seatsN; i++) { const id = 'cpu' + i; seats.push(id); pl[id] = { name: CPU_NAMES[i], color: CPU_COLORS[i], cpu: true, bot: true }; }
+    shuffle(seats);
+    const now = room.now();
+    const S = { v: 'daifugo', gid: Math.random().toString(36).slice(2, 10), seq: 1, round: 0, rounds, seats, pl, score: {}, logN: 0, log: {} };
+    seats.forEach(id => S.score[id] = 0);
+    startRound(S, now);
+    return S;
+  }
+  function startRound(S, now) {
+    S.round += 1; S.rev = false; S.field = null; S.passed = {}; S.done = []; S.ex = null; S.flash = null;
+    const d = shuffle(deck()); const n = S.seats.length; const hs = S.seats.map(() => []);
+    const off = Math.floor(Math.random() * n); d.forEach((c, i) => hs[(i + off) % n].push(c));
+    S.secret = {}; S.counts = {};
+    S.seats.forEach((id, i) => setHand(S, id, hs[i]));
+    addLog(S, `第${S.round}ラウンド開始！`, now);
+    if (S.round > 1 && S.prev && S.prev.length === n) {
+      const prev = S.prev; const pairs = [[prev[0], prev[n - 1], 2]]; if (n >= 4) pairs.push([prev[1], prev[n - 2], 1]);
+      S.ex = {};
+      for (const [rich, poor, k] of pairs) {
+        const ph = hand(S, poor).slice().sort((a, b) => eff(b, false) - eff(a, false) || suitIdx(a) - suitIdx(b));
+        const got = ph.slice(0, k);
+        setHand(S, poor, hand(S, poor).filter(c => !got.includes(c)));
+        setHand(S, rich, hand(S, rich).concat(got));
+        S.ex[rich] = { to: poor, n: k, got };
+        addLog(S, `${pname(S, poor)}さんが${pname(S, rich)}さんに強いカード${k}枚を渡しました。`, now);
+      }
+      S.phase = 'exchange'; S.phaseAt = now; S.deadline = now + EX_SEC * 1000;
+      for (const rich of Object.keys(S.ex)) if (S.pl[rich].cpu) doGive(S, rich, weakest(hand(S, rich), S.ex[rich].n), now);
+      maybeStartPlay(S, now);
+    } else {
+      S.phase = 'play'; S.phaseAt = now;
+      setTurn(S, S.seats.find(id => hand(S, id).includes('D3')) || S.seats[0], now);
+    }
+  }
+  const weakest = (h, k) => h.slice().sort((a, b) => eff(a, false) - eff(b, false) || suitIdx(a) - suitIdx(b)).slice(0, k);
+  function doGive(S, rich, cards, now) {
+    const e = S.ex[rich]; if (!e || e.gave) return false;
+    const h = hand(S, rich);
+    if (cards.length !== e.n || new Set(cards).size !== cards.length || !cards.every(c => h.includes(c))) return false;
+    setHand(S, rich, h.filter(c => !cards.includes(c)));
+    setHand(S, e.to, hand(S, e.to).concat(cards));
+    e.gave = cards;
+    addLog(S, `${pname(S, rich)}さんが${pname(S, e.to)}さんにカード${e.n}枚を返しました。`, now);
+    return true;
+  }
+  function maybeStartPlay(S, now) {
+    if (S.phase !== 'exchange') return;
+    if (Object.values(S.ex || {}).every(e => e.gave)) {
+      S.phase = 'play'; S.phaseAt = now;
+      setTurn(S, S.prev[S.prev.length - 1], now);
+    }
+  }
+  function setTurn(S, id, now) { S.turn = id; S.turnAt = now; S.deadline = now + TURN_SEC * 1000; }
+  function nextActive(S, from) { const n = S.seats.length; const i0 = S.seats.indexOf(from); for (let i = 1; i <= n; i++) { const s = S.seats[(i0 + i) % n]; if (!isDone(S, s)) return s; } return from; }
+  function clearField(S) { S.field = null; S.passed = {}; }
+  function advance(S, from, now) {
+    const n = S.seats.length; const i0 = S.seats.indexOf(from);
+    for (let i = 1; i <= n; i++) {
+      const s = S.seats[(i0 + i) % n];
+      if (isDone(S, s)) continue;
+      if (S.field && s === S.field.by) { clearField(S); flash(S, '流れ', now); addLog(S, '場が流れました。', now); setTurn(S, s, now); return; }
+      if (!(S.passed || {})[s]) { setTurn(S, s, now); return; }
+    }
+    const lead = nextActive(S, S.field ? S.field.by : from);
+    clearField(S); flash(S, '流れ', now); addLog(S, '場が流れました。', now); setTurn(S, lead, now);
+  }
+  function doPlay(S, id, cards, now) {
+    if (S.phase !== 'play' || S.turn !== id) return false;
+    const h = hand(S, id);
+    if (!cards.length || new Set(cards).size !== cards.length || !cards.every(c => h.includes(c))) return false;
+    const p = judge(cards, S.field, S.rev); if (!p) return false;
+    const spe3 = !!(S.field && S.field.js && cards.length === 1 && cards[0] === 'S3');
+    setHand(S, id, h.filter(c => !cards.includes(c)));
+    S.field = { cards: sortHand(cards), by: id, type: p.type, n: p.n, r: p.r, js: !!p.js };
+    let fx = [];
+    if (p.revo) { S.rev = !S.rev; fx.push(S.rev ? '革命' : '革命返し'); }
+    const cut = p.has8 || spe3; if (p.has8) fx.push('8切り'); if (spe3) fx.push('スペ3返し');
+    addLog(S, `${pname(S, id)}：${cards.map(cardName).join(' ')}${fx.length ? '（' + fx.join('・') + '）' : ''}`, now);
+    if (fx.length) flash(S, fx.join('！') + '！', now);
+    if (!hand(S, id).length) {
+      S.done = doneList(S).concat(id);
+      addLog(S, `${pname(S, id)}さんが${S.done.length}番目にあがりました！`, now);
+      const active = S.seats.filter(s => !isDone(S, s));
+      if (active.length <= 1) { S.done = S.done.concat(active); endRound(S, now); return true; }
+    }
+    if (cut) { clearField(S); setTurn(S, isDone(S, id) ? nextActive(S, id) : id, now); }
+    else advance(S, id, now);
+    return true;
+  }
+  function doPass(S, id, now) {
+    if (S.phase !== 'play' || S.turn !== id || !S.field) return false;
+    S.passed = S.passed || {}; S.passed[id] = true;
+    addLog(S, `${pname(S, id)}：パス`, now);
+    advance(S, id, now); return true;
+  }
+  function endRound(S, now) {
+    const order = doneList(S); const T = titles(S.seats.length);
+    S.prev = order.slice(); S.titles = {};
+    order.forEach((id, i) => { S.titles[id] = T[i]; S.score[id] = (S.score[id] || 0) + POINTS[T[i]]; });
+    S.hist = S.hist || {}; S.hist['r' + S.round] = order.slice();
+    S.phase = S.round >= S.rounds ? 'end' : 'roundEnd'; S.phaseAt = now; S.deadline = S.phase === 'end' ? 0 : now + ROUNDEND_SEC * 1000;
+    S.turn = ''; S.field = null;
+    addLog(S, `第${S.round}ラウンド終了。大富豪は${pname(S, order[0])}さん！`, now);
+  }
+  function autoMove(S, id, now) {
+    const c = cpuChoose(hand(S, id), S.field, S.rev);
+    if (c) return doPlay(S, id, c, now);
+    if (S.field) return doPass(S, id, now);
+    return doPlay(S, id, [sortHand(hand(S, id))[0]], now);
+  }
+  function step(S, now) {
+    if (S.phase === 'exchange') {
+      if (now >= S.deadline) for (const rich of Object.keys(S.ex || {})) if (!S.ex[rich].gave) doGive(S, rich, weakest(hand(S, rich), S.ex[rich].n), now);
+      maybeStartPlay(S, now);
+    } else if (S.phase === 'play') {
+      if (isDone(S, S.turn)) { advance(S, S.turn, now); return; }
+      const cpu = S.pl[S.turn] && S.pl[S.turn].cpu;
+      if ((cpu && now >= S.turnAt + CPU_MS) || now >= S.deadline) {
+        if (!cpu) addLog(S, `${pname(S, S.turn)}さんは時間切れ。CPUが代わりに出しました。`, now);
+        autoMove(S, S.turn, now);
+      }
+    } else if (S.phase === 'roundEnd') {
+      if (now >= S.deadline) startRound(S, now);
+    }
+  }
+  function handle(S, ev, now) {
+    const id = ev.from; const d = ev.data || {};
+    if (!(S.seats || []).includes(id) || S.pl[id].cpu) return;
+    if (ev.type === 'give' && S.phase === 'exchange') { if (doGive(S, id, (d.cards || []).map(String), now)) maybeStartPlay(S, now); return; }
+    if ((ev.t || 0) < (S.turnAt || 0)) return;
+    if (ev.type === 'play') doPlay(S, id, (d.cards || []).map(String), now);
+    else if (ev.type === 'pass') doPass(S, id, now);
+  }
+
+  // ================= runtime =================
+  let room = null, lobby = null, inGame = false, attached = null, hostLast = null;
+  const pending = new Map();
+  let sel = new Set(); let selKey = '';
+
+  function cur() { const s = room.state; if (hostLast && s && hostLast.gid === s.gid && hostLast.seq > (s.seq || 0)) return clone(hostLast); return clone(s); }
+  function commit(S) { S.seq = (S.seq || 0) + 1; hostLast = clone(S); room.setState(S); }
+  function hostRun() {
+    if (!room || !inGame || !room.isHost()) return;
+    const S = cur(); if (!S || S.v !== 'daifugo') return;
+    const before = JSON.stringify(S); const now = room.now();
+    for (const [k, ev] of pending) { pending.delete(k); room.removeEvent(k); try { handle(S, ev, now); } catch (e) { console.error(e); } }
+    for (const id of S.seats) if (!S.pl[id].cpu && !room.players[id]) { S.pl[id].cpu = true; addLog(S, `${pname(S, id)}さんが抜けたので、CPUが代わりに打ちます。`, now); }
+    if (S.phase === 'exchange') for (const rich of Object.keys(S.ex || {})) if (S.pl[rich].cpu && !S.ex[rich].gave) { doGive(S, rich, weakest(hand(S, rich), S.ex[rich].n), now); maybeStartPlay(S, now); }
+    try { step(S, now); } catch (e) { console.error(e); }
+    if (JSON.stringify(S) !== before) commit(S);
+  }
+
+  // ---------- rendering ----------
+  function cardHtml(c, extra, attrs) {
+    if (isJ(c)) return `<div class="pcard joker ${extra || ''}" ${attrs || ''}><span class="star">★</span><span class="jk">JOKER</span></div>`;
+    const red = st(c) === 'H' || st(c) === 'D';
+    return `<div class="pcard ${red ? 'red' : ''} ${extra || ''}" ${attrs || ''} aria-label="${cardName(c)}"><span class="ix"><b>${RANK_CH(rk(c))}</b><i>${SUIT_CH[st(c)]}</i></span><span class="pip">${SUIT_CH[st(c)]}</span></div>`;
+  }
+  function myLegal(S) {
+    const me = room.uid; const h = hand(S, me); const ok = new Set();
+    if (S.phase !== 'play' || S.turn !== me) return ok;
+    const byR = {}; h.forEach(c => { if (!isJ(c)) (byR[rk(c)] = byR[rk(c)] || []).push(c); });
+    for (const { cards, p } of legalPlays(h, S.field, S.rev)) {
+      cards.forEach(c => ok.add(c));
+      if (p.type === 'set' && !(p.js && p.n === 1)) (byR[p.r] || []).forEach(c => ok.add(c));
+    }
+    return ok;
+  }
+  function selInfo(S) {
+    const me = room.uid; const cards = [...sel];
+    if (S.phase === 'exchange') { const e = (S.ex || {})[me]; return { ok: !!(e && !e.gave && cards.length === e.n) }; }
+    if (S.phase !== 'play' || S.turn !== me || !cards.length) return { ok: false };
+    const p = judge(cards, S.field, S.rev); return { ok: !!p, p, spe3: !!(p && S.field && S.field.js && cards[0] === 'S3') };
+  }
+  function render() {
+    const S = room && room.state; if (!S || S.v !== 'daifugo') return;
+    const me = room.uid; const myH = hand(S, me);
+    const k = S.gid + ':' + S.round + ':' + S.phase + ':' + (S.turn === me ? 'me' : 'x');
+    if (k !== selKey) { selKey = k; if (!(S.phase === 'play' && S.turn === me)) sel.clear(); }
+    for (const c of [...sel]) if (!myH.includes(c)) sel.delete(c);
+    $('dTitle').textContent = `第${S.round}ラウンド / 全${S.rounds}ラウンド`;
+    $('dRev').hidden = !S.rev;
+    // opponents (in turn order starting after me)
+    const seats = S.seats; const mi = seats.indexOf(me);
+    const order = mi >= 0 ? seats.slice(mi + 1).concat(seats.slice(0, mi)) : seats;
+    $('dOpps').innerHTML = order.map(id => {
+      const P = S.pl[id]; const done = doneList(S).indexOf(id);
+      const tags = [];
+      if (done >= 0) tags.push(`<span class="tag fin">${done + 1}位あがり</span>`);
+      else if ((S.passed || {})[id]) tags.push('<span class="tag pass">パス</span>');
+      if (S.titles && S.titles[id]) tags.push(`<span class="tag">${S.titles[id]}</span>`);
+      if (P.cpu) tags.push(`<span class="tag cpu">${P.bot ? 'CPU' : 'CPU代打'}</span>`);
+      return `<div class="opp ${S.turn === id ? 'turn' : ''} ${done >= 0 ? 'done' : ''}"><span class="on"><span class="dot" style="background:${P.color}"></span><span class="nm">${esc(P.name)}</span></span><span class="meta"><span class="mini"></span><span class="cnt">${(S.counts || {})[id] || 0}</span>${tags.join('')}</span></div>`;
+    }).join('');
+    // field
+    const F = S.field;
+    $('dField').innerHTML = F ? F.cards.map(c => cardHtml(c)).join('') : `<div class="fempty">${S.phase === 'exchange' ? 'カード交換中' : '場にカードはありません'}</div>`;
+    $('dFieldBy').textContent = F ? `${pname(S, F.by)}さんが出しました` : (S.phase === 'play' ? `${S.turn === me ? 'あなた' : pname(S, S.turn) + 'さん'}が自由に出せます` : '');
+    const logs = S.log || {}; $('dLog').innerHTML = Object.keys(logs).sort().slice(-3).reverse().map(k => `<div>${esc(logs[k].text)}</div>`).join('');
+    // my bar
+    const myDone = doneList(S).indexOf(me); const myT = S.titles && S.titles[me];
+    let bar = `<span><span class="dot" style="background:${(S.pl[me] || {}).color || '#999'}"></span> ${esc(pname(S, me))}${myT ? `（${myT}）` : ''}</span>`;
+    if (S.phase === 'play' && S.turn === me) bar += '<span class="yt">あなたの番</span>';
+    else if (S.phase === 'play' && myDone < 0) bar += `<span>${esc(pname(S, S.turn))}さんの番</span>`;
+    if (myDone >= 0) bar += `<span class="yt">${myDone + 1}位であがり！</span>`;
+    bar += '<span class="tm" id="dTm"></span>';
+    $('dBar').innerHTML = bar;
+    // hand
+    const legal = myLegal(S); const myTurn = S.phase === 'play' && S.turn === me;
+    const exMine = S.phase === 'exchange' ? (S.ex || {})[me] : null;
+    const hs = sortHand(myH);
+    $('dHand').innerHTML = hs.map(c => cardHtml(c, `${sel.has(c) ? 'sel' : ''} ${myTurn && !legal.has(c) ? 'dim' : ''}`, `data-c="${c}" role="button" tabindex="0"`)).join('') || (myDone >= 0 ? '<div class="fempty">あがりました。ほかの人の勝負を見守りましょう</div>' : '');
+    layoutHand();
+    // buttons
+    const si = selInfo(S);
+    const pb = $('dPlay'), xb = $('dPass');
+    if (exMine && !exMine.gave) { pb.textContent = '渡す'; pb.disabled = !si.ok; xb.hidden = true; }
+    else { pb.textContent = '出す'; pb.disabled = !si.ok; xb.hidden = false; xb.disabled = !(myTurn && S.field); }
+    let hint = '';
+    if (S.phase === 'exchange') {
+      if (exMine && !exMine.gave) hint = `${pname(S, exMine.to)}さんから ${exMine.got.map(cardName).join('・')} をもらいました。返すカードを${exMine.n}枚選んでください。`;
+      else {
+        const toMe = Object.keys(S.ex || {}).find(r => S.ex[r].to === me);
+        if (toMe) hint = `${pname(S, toMe)}さんに ${S.ex[toMe].got.map(cardName).join('・')} を渡しました。${S.ex[toMe].gave ? `返ってきたカード：${S.ex[toMe].gave.map(cardName).join('・')}` : '返してもらうのを待っています…'}`;
+        else hint = 'カード交換が終わるのを待っています…';
+      }
+    } else if (myTurn) {
+      if (sel.size && !si.ok) hint = 'そのカードの組み合わせは出せません';
+      else if (si.ok) hint = [si.p.revo ? (S.rev ? '革命返しになります！' : '革命になります！') : '', si.p.has8 ? '8切りになります！' : '', si.spe3 ? 'スペ3返し！' : ''].filter(Boolean).join(' ') || `${si.p.type === 'seq' ? '階段' : si.p.n === 1 ? '1枚' : si.p.n + '枚組'}を出せます`;
+      else hint = legal.size ? (F ? '明るいカードが出せるカードです。出せないときはパス' : 'すきなカードを出せます') : '出せるカードがありません。パスしましょう';
+    } else if (S.phase === 'play' && myDone < 0 && (S.passed || {})[me]) hint = 'パス中です。場が流れるまで待ちましょう';
+    $('dHint').textContent = hint;
+    renderOverlay(S);
+    tick();
+  }
+  function layoutHand() {
+    const el = $('dHand'); const cs = el.querySelectorAll('.pcard'); const n = cs.length; if (!n) return;
+    const cw = cs[0].offsetWidth || 56; const W = el.clientWidth - 8;
+    const step = n > 1 ? Math.min(cw * 0.7, (W - cw) / (n - 1)) : cw;
+    const mid = (n - 1) / 2; const maxRot = Math.min(10, n * 0.8);
+    cs.forEach((c, i) => {
+      c.style.marginLeft = i ? (step - cw) + 'px' : '0';
+      const rot = n > 1 ? ((i - mid) / mid) * maxRot : 0; const dy = n > 1 ? Math.pow((i - mid) / mid, 2) * 8 : 0;
+      c.style.setProperty('--rot', rot.toFixed(2) + 'deg');
+      if (!c.classList.contains('sel')) c.style.transform = `translateY(${dy.toFixed(1)}px) rotate(${rot.toFixed(2)}deg)`;
+      else c.style.transform = `translateY(${(dy - 20).toFixed(1)}px) rotate(${rot.toFixed(2)}deg)`;
+    });
+  }
+  let flashShown = 0;
+  function tick() {
+    const S = room && room.state; if (!S || S.v !== 'daifugo') return;
+    const now = room.now(); const tm = $('dTm');
+    if (tm) {
+      let left = null;
+      if (S.phase === 'play' && S.turn === room.uid) left = Math.ceil((S.deadline - now) / 1000);
+      else if (S.phase === 'exchange') left = Math.ceil((S.deadline - now) / 1000);
+      tm.textContent = left != null && left >= 0 ? `残り ${left} 秒` : '';
+    }
+    const fl = $('dFlash');
+    if (S.flash && now - S.flash.t < 1600) { if (flashShown !== S.flash.t) { flashShown = S.flash.t; fl.textContent = S.flash.text; } fl.classList.add('show'); }
+    else fl.classList.remove('show');
+    if (S.phase === 'roundEnd') { const r = $('dNextT'); if (r) r.textContent = `${Math.max(0, Math.ceil((S.deadline - now) / 1000))}秒後に次のラウンドが始まります`; }
+  }
+  function standings(S, final) {
+    const me = room.uid; const last = (S.hist || {})['r' + S.round] || [];
+    const ids = S.seats.slice().sort((a, b) => (S.score[b] - S.score[a]) || (last.indexOf(a) - last.indexOf(b)));
+    return `<div class="stand">${(final ? ids : last).map((id, i) => `<div class="srow ${id === me ? 'me' : ''}"><span class="pl">${i + 1}</span><span><span class="dot" style="background:${S.pl[id].color};border-color:#ccd"></span> ${esc(S.pl[id].name)}</span><span class="tt">${final ? '' : (S.titles || {})[id] || ''}</span><span class="pt">${S.score[id] || 0}点</span></div>`).join('')}</div>`;
+  }
+  function renderOverlay(S) {
+    const ov = $('dOver'); const host = room.isHost();
+    if (S.phase === 'roundEnd') {
+      ov.hidden = false;
+      $('dOcard').innerHTML = `<h2>第${S.round}ラウンド終了</h2>${standings(S, false)}<p class="note">右の数字は合計点です。次のラウンドの最初にカード交換があります。</p><p class="note" id="dNextT"></p>${host ? '<div class="oact"><button class="btn" type="button" data-host="next">すぐに次へ</button></div>' : ''}`;
+    } else if (S.phase === 'end') {
+      ov.hidden = false;
+      const ids = S.seats.slice().sort((a, b) => S.score[b] - S.score[a]); const top = ids.filter(id => S.score[id] === S.score[ids[0]]);
+      $('dOcard').innerHTML = `<h2>最終結果</h2><p class="note" style="font-size:16px;color:var(--ink);font-weight:700">優勝：${top.map(id => esc(S.pl[id].name)).join('・')}さん（${S.score[ids[0]]}点）</p>${standings(S, true)}
+        ${host ? '<div class="oact"><button class="btn big" type="button" data-host="again">もう一戦</button><button class="btn ghost big" type="button" data-host="lobby">部屋にもどる</button></div>' : '<p class="note">ホストの操作を待っています。</p>'}`;
+    } else ov.hidden = true;
+  }
+
+  // ---------- input ----------
+  $('dHand').addEventListener('click', e => {
+    const c = e.target.closest('[data-c]'); if (!c) return; const S = room.state; if (!S) return;
+    const id = c.dataset.c; const me = room.uid;
+    const canSel = (S.phase === 'play' && S.turn === me) || (S.phase === 'exchange' && (S.ex || {})[me] && !S.ex[me].gave);
+    if (!canSel) { lobby.toast(S.phase === 'play' ? 'あなたの番を待ってください' : 'いまは選べません'); return; }
+    if (sel.has(id)) sel.delete(id);
+    else {
+      if (S.phase === 'exchange' && sel.size >= S.ex[me].n) sel.delete([...sel][0]);
+      sel.add(id);
+      // quick-select: tapping a card of a rank when field is a set of n — auto add matching rank cards
+      if (S.phase === 'play' && S.field && S.field.type === 'set' && S.field.n > 1 && sel.size === 1 && !isJ(id)) {
+        const same = hand(S, me).filter(x => !isJ(x) && rk(x) === rk(id) && x !== id);
+        for (const x of same) { if (sel.size >= S.field.n) break; sel.add(x); }
+      }
+    }
+    render();
+  });
+  $('dHand').addEventListener('keydown', e => { if ((e.key === 'Enter' || e.key === ' ') && e.target.dataset.c) { e.preventDefault(); e.target.click(); } });
+  $('dPlay').addEventListener('click', () => {
+    const S = room.state; const cards = [...sel]; if (!cards.length) return;
+    if (S.phase === 'exchange') room.send('give', { cards }); else room.send('play', { cards });
+    sel.clear(); $('dPlay').disabled = true;
+  });
+  $('dPass').addEventListener('click', () => { sel.clear(); room.send('pass'); $('dPass').disabled = true; });
+  $('dOcard').addEventListener('click', e => {
+    const b = e.target.closest('[data-host]'); if (!b || !room.isHost()) return;
+    if (b.dataset.host === 'next') { const S = cur(); if (S.phase === 'roundEnd') { S.deadline = room.now(); commit(S); hostRun(); } }
+    else if (b.dataset.host === 'again') { hostLast = null; pending.clear(); room.clearEvents(); room.setState(newGame(room)); }
+    else if (b.dataset.host === 'lobby') lobby.endGame();
+  });
+  $('dRuleList').innerHTML = RULES.map(r => `<li>${esc(r)}</li>`).join('');
+  $('dRulesBtn').addEventListener('click', () => { $('dRules').hidden = false; });
+  $('dRulesClose').addEventListener('click', () => { $('dRules').hidden = true; });
+  $('dRules').addEventListener('click', e => { if (e.target.id === 'dRules') $('dRules').hidden = true; });
+  window.addEventListener('resize', () => { if (inGame) layoutHand(); });
+
+  function attach(r) {
+    if (attached === r) return; attached = r;
+    r.onState(() => { if (inGame) { render(); hostRun(); } });
+    r.onEvent((ev, k) => { pending.set(k, ev); for (const [kk, e] of pending) if (r.now() - (e.t || 0) > 600000) pending.delete(kk); hostRun(); });
+    r.onPlayers(() => { if (inGame) { render(); hostRun(); } });
+  }
+  setInterval(() => { if (inGame) { tick(); hostRun(); } }, 300);
+
+  // ---------- lobby settings ----------
+  function mountSettings() {
+    const card = document.getElementById('lb-room'); if (!card || document.getElementById('dSet')) return;
+    const box = document.createElement('div'); box.className = 'dset'; box.id = 'dSet';
+    card.insertBefore(box, document.getElementById('lb-start').parentElement);
+    box.addEventListener('click', e => {
+      const b = e.target.closest('button[data-k]'); const r = lobby.room; if (!b || !r || !r.isHost()) return;
+      const o = Object.assign({ seats: 4, rounds: 3 }, ((r.meta || {}).opts) || {}); o[b.dataset.k] = +b.dataset.v; r.updateMeta({ opts: o });
+    });
+  }
+  function renderSettings() {
+    const r = lobby.room; const box = document.getElementById('dSet'); if (!r || !box) return;
+    const o = Object.assign({ seats: 4, rounds: 3 }, ((r.meta || {}).opts) || {}); const host = r.isHost(); const n = r.playerIds().length;
+    const seats = Math.max(3, Math.min(6, Math.max(n, o.seats)));
+    box.innerHTML = `<div class="row"><b>席の数</b><span class="seg">${[3, 4, 5, 6].map(v => `<button type="button" data-k="seats" data-v="${v}" class="${v === seats ? 'on' : ''}" ${host && v >= n ? '' : 'disabled'}>${v}席</button>`).join('')}</span></div>
+      <div class="row"><b>ラウンド数</b><span class="seg">${[1, 3, 5].map(v => `<button type="button" data-k="rounds" data-v="${v}" class="${v === o.rounds ? 'on' : ''}" ${host ? '' : 'disabled'}>${v}回</button>`).join('')}</span></div>
+      <p class="small muted">人間 ${n} 人 ＋ CPU ${Math.max(0, seats - n)} 人で遊びます。${host ? '' : '（設定はホストが変えられます）'}</p>`;
+  }
+  let setRoom = null;
+  setInterval(() => {
+    if (!lobby) return; mountSettings();
+    if (lobby.room && lobby.room !== setRoom) { setRoom = lobby.room; setRoom.onMeta(renderSettings); setRoom.onPlayers(renderSettings); }
+  }, 300);
+
+  lobby = Lobby.mount({
+    el: $('lobby'), game: 'daifugo', title: '大富豪',
+    lead: 'みんなでおなじみのトランプゲーム。8切り・革命・階段・スペ3返しあり。人数が足りなければCPUが入ります。',
+    rules: ['2〜6人で遊べます。席があまったらCPUが入ります（3〜6席）。', '自分の端末に自分の手札が表示されます。', 'ゲーム中は右上の「ルール」でくわしいルールを見られます。'],
+    min: 2, max: 6,
+    async setup(r) { hostLast = null; pending.clear(); await r.clearEvents(); await r.setState(newGame(r)); },
+    onStart(r) {
+      room = r; inGame = true; sel.clear(); selKey = '';
+      $('lobbyWrap').hidden = true; $('game').hidden = false;
+      attach(r); render(); hostRun();
+    },
+    onStop() { inGame = false; $('game').hidden = true; $('lobbyWrap').hidden = false; $('dOver').hidden = true; $('dRules').hidden = true; },
+  });
+  window.DAIFUGO = { analyze, judge, beats, genPlays, legalPlays, cpuChoose, titles, newGame, startRound, doPlay, doPass, doGive, step, handle, endRound, get room() { return room; } };
+})();
+</script>
+</body></html>

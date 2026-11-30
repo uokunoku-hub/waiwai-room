@@ -1,0 +1,302 @@
+<!doctype html>
+<html lang="ja"><head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<title>早押しクイズバトル｜ワイワイルーム</title>
+<meta name="description" content="友だちとオンラインで早押しクイズ対決。全員に同じ問題が出て、早く正解するほど高得点。2〜10人、iPad・スマホ・パソコンのブラウザで無料で遊べます。">
+<meta name="theme-color" content="#eef1fb">
+<meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes">
+<link rel="icon" href="../../icon.svg" type="image/svg+xml"><link rel="apple-touch-icon" href="../../apple-touch-icon.png"><link rel="manifest" href="../../manifest.webmanifest">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Mochiy+Pop+One&family=Zen+Kaku+Gothic+New:wght@400;700&display=swap">
+<link rel="stylesheet" href="../../shared/ui.css?v=2">
+<style>
+#game { max-width: 820px; margin: 0 auto; padding-top: calc(14px + env(safe-area-inset-top, 0px)); padding-bottom: calc(20px + env(safe-area-inset-bottom, 0px)); padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); display: grid; gap: 16px; }
+.qhead { display: flex; justify-content: space-between; align-items: center; gap: 12px; font-weight: 700; }
+.qnum { font-family: var(--font-display); font-size: 18px; }
+.myscore { font-variant-numeric: tabular-nums; }
+.timer { height: 10px; border-radius: 999px; background: var(--line); overflow: hidden; }
+.timer i { display: block; height: 100%; background: var(--primary); transform-origin: left; }
+.timer.low i { background: var(--hot); }
+.question { background: var(--card); border-radius: var(--radius); padding: clamp(20px, 4vw, 36px); font-size: clamp(22px, 4.4vw, 34px); font-weight: 700; line-height: 1.5; box-shadow: 0 10px 30px rgba(27,31,58,.06); min-height: 5em; display: grid; align-items: center; text-wrap: pretty; }
+.cat { font-size: 13px; color: var(--muted); font-weight: 700; letter-spacing: .1em; display: block; margin-bottom: 6px; }
+.choices { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+@media (max-width: 480px) { .choices { grid-template-columns: 1fr; } }
+.choice { font: inherit; font-weight: 700; font-size: clamp(17px, 3.4vw, 24px); color: #fff; border: 0; border-radius: 16px; padding: 18px 16px; min-height: 84px; cursor: pointer; text-align: left; display: flex; align-items: center; gap: 12px; touch-action: manipulation; transition: transform .1s ease, opacity .2s ease, filter .2s ease; position: relative; }
+.choice b { font-family: var(--font-display); font-weight: 400; width: 36px; height: 36px; border-radius: 10px; background: rgba(255,255,255,.25); display: grid; place-items: center; flex: none; font-size: 18px; }
+.choice span { min-width: 0; }
+.choice:active { transform: scale(.97); }
+.choice[data-i="0"] { background: #ff4d5e; } .choice[data-i="1"] { background: #3d7bff; } .choice[data-i="2"] { background: #e89a00; } .choice[data-i="3"] { background: #12a87a; }
+.choice:disabled { cursor: default; }
+.choice.picked { box-shadow: 0 0 0 4px var(--ink); }
+.choices.locked .choice:not(.picked) { opacity: .45; }
+.choices.reveal .choice { opacity: .3; }
+.choices.reveal .choice.correct { opacity: 1; box-shadow: 0 0 0 4px var(--ink); }
+.choice .count { position: absolute; right: 12px; top: 8px; font-size: 13px; background: rgba(0,0,0,.2); border-radius: 999px; padding: 0 8px; }
+.status { text-align: center; color: var(--muted); font-weight: 700; min-height: 1.7em; }
+.gain { font-family: var(--font-display); font-size: 28px; text-align: center; }
+.gain.ok { color: var(--ok); } .gain.ng { color: var(--hot); }
+.board { background: var(--card); border-radius: var(--radius); padding: 16px 20px; display: grid; gap: 8px; }
+.rank { display: grid; grid-template-columns: 32px 22px 1fr auto auto; align-items: center; gap: 10px; font-weight: 700; font-variant-numeric: tabular-nums; }
+.rank i { width: 18px; height: 18px; border-radius: 50%; display: block; }
+.rank .pos { font-family: var(--font-display); color: var(--muted); }
+.rank .plus { color: var(--ok); font-size: 14px; min-width: 3.5em; text-align: right; }
+.rank.me { color: var(--primary); }
+.podium { display: grid; gap: 16px; text-align: center; }
+.winner { font-family: var(--font-display); font-size: clamp(30px, 7vw, 48px); }
+</style>
+</head><body>
+<div class="wrap" id="lobbyWrap"><div class="topbar"><a class="home" href="../../">← ワイワイルーム</a><span class="badge">2〜10人</span></div><div id="lobby"></div></div>
+
+<div id="game" hidden>
+  <div class="qhead"><span class="qnum" id="qnum">第 1 問 / 10</span><span class="myscore" id="myscore">0 点</span></div>
+  <div class="timer" id="timer"><i id="timerFill"></i></div>
+
+  <section id="qView">
+    <div class="question" id="question"><div><span class="cat" id="cat"></span><span id="qtext"></span></div></div>
+  </section>
+  <div class="choices" id="choices"></div>
+  <div class="status" id="status" aria-live="polite"></div>
+  <div class="gain" id="gain"></div>
+  <div class="board" id="board" hidden></div>
+
+  <section class="card podium" id="result" hidden>
+    <span class="muted">結果発表</span>
+    <div class="winner" id="winner"></div>
+    <div class="board" id="finalBoard"></div>
+    <div class="row" style="justify-content:center" id="hostCtl">
+      <button class="btn" id="againBtn" type="button">もう一度あそぶ</button>
+      <button class="btn ghost" id="backBtn" type="button">部屋にもどる</button>
+    </div>
+    <p class="muted small" id="waitHost">ホストが次をえらぶのを待っています</p>
+  </section>
+</div>
+
+<script src="../../shared/config.js?v=2"></script><script src="../../shared/net.js?v=2"></script><script src="../../shared/lobby.js?v=2"></script>
+<script>
+(() => {
+  // [category, question, correct, wrong, wrong, wrong]
+  const BANK = [
+    ['地理', '日本でいちばん高い山は？', '富士山', '北岳', '奥穂高岳', '槍ヶ岳'],
+    ['地理', '日本でいちばん長い川は？', '信濃川', '利根川', '石狩川', '北上川'],
+    ['地理', '日本でいちばん面積が大きい湖は？', '琵琶湖', '霞ヶ浦', 'サロマ湖', '猪苗代湖'],
+    ['地理', '面積がいちばん小さい都道府県は？', '香川県', '大阪府', '東京都', '沖縄県'],
+    ['地理', 'オーストラリアの首都は？', 'キャンベラ', 'シドニー', 'メルボルン', 'パース'],
+    ['地理', 'カナダの首都は？', 'オタワ', 'トロント', 'バンクーバー', 'モントリオール'],
+    ['地理', '世界でいちばん面積が大きい国は？', 'ロシア', 'カナダ', '中国', 'アメリカ'],
+    ['地理', '世界でいちばん高い山は？', 'エベレスト', 'K2', 'キリマンジャロ', 'モンブラン'],
+    ['地理', '南アメリカ大陸でいちばん面積が大きい国は？', 'ブラジル', 'アルゼンチン', 'ペルー', 'コロンビア'],
+    ['地理', 'ギザの三大ピラミッドがある国は？', 'エジプト', 'メキシコ', 'ペルー', 'ヨルダン'],
+    ['地理', '自由の女神像がある都市は？', 'ニューヨーク', 'ワシントンD.C.', 'ボストン', 'ロサンゼルス'],
+    ['地理', '日本の都道府県の数は？', '47', '43', '45', '48'],
+    ['地理', '沖縄県の県庁所在地は？', '那覇市', '沖縄市', '名護市', '浦添市'],
+    ['地理', '世界遺産「富岡製糸場」がある県は？', '群馬県', '長野県', '栃木県', '埼玉県'],
+    ['地理', '東大寺の大仏がある都市は？', '奈良市', '京都市', '鎌倉市', '大阪市'],
+    ['地理', '2023年に人口が世界一になったとされる国は？', 'インド', '中国', 'アメリカ', 'インドネシア'],
+    ['理科', '太陽系でいちばん大きい惑星は？', '木星', '土星', '天王星', '海王星'],
+    ['理科', '太陽にいちばん近い惑星は？', '水星', '金星', '火星', '地球'],
+    ['理科', '水の化学式は？', 'H₂O', 'CO₂', 'O₂', 'NaCl'],
+    ['理科', '元素記号「Fe」が表すものは？', '鉄', 'フッ素', '鉛', '金'],
+    ['理科', '元素記号「Au」が表すものは？', '金', '銀', 'アルミニウム', '銅'],
+    ['理科', '光の速さは秒速およそ何km？', '30万km', '3万km', '300万km', '3000km'],
+    ['理科', '人の内臓でいちばん重いのは？', '肝臓', '心臓', '肺', '腎臓'],
+    ['理科', 'クジラは何のなかま？', '哺乳類', '魚類', '爬虫類', '両生類'],
+    ['理科', 'カメレオンは何のなかま？', '爬虫類', '両生類', '哺乳類', '昆虫'],
+    ['理科', '陸上でいちばん速く走る動物は？', 'チーター', 'ライオン', 'ウマ', 'ガゼル'],
+    ['理科', '大人の歯は親知らずを含めて全部で何本？', '32本', '28本', '30本', '24本'],
+    ['理科', 'ABO式の血液型は何種類？', '4種類', '3種類', '5種類', '6種類'],
+    ['理科', '1気圧で水がこおり始める温度は？', '0℃', '4℃', '−4℃', '−10℃'],
+    ['理科', '二酸化炭素の化学式は？', 'CO₂', 'CO', 'C₂O', 'O₂C₂'],
+    ['理科', '植物が光を使って養分をつくるはたらきは？', '光合成', '蒸散', '呼吸', '発酵'],
+    ['算数', 'いちばん小さい素数は？', '2', '1', '3', '0'],
+    ['算数', '三角形の内角の和は？', '180度', '360度', '90度', '270度'],
+    ['算数', '六角形の内角の和は？', '720度', '540度', '360度', '900度'],
+    ['算数', '1時間は何秒？', '3600秒', '360秒', '6000秒', '1800秒'],
+    ['算数', '1ダースは何個？', '12個', '10個', '20個', '6個'],
+    ['算数', 'サイコロの向かい合う面の数を足すといくつ？', '7', '6', '8', '9'],
+    ['歴史', '江戸幕府を開いたのは？', '徳川家康', '豊臣秀吉', '織田信長', '源頼朝'],
+    ['歴史', '鎌倉幕府を開いたのは？', '源頼朝', '足利尊氏', '平清盛', '北条時宗'],
+    ['歴史', '「源氏物語」の作者は？', '紫式部', '清少納言', '和泉式部', '小野小町'],
+    ['歴史', '日本の初代内閣総理大臣は？', '伊藤博文', '大久保利通', '西郷隆盛', '山県有朋'],
+    ['歴史', '室町幕府を開いたのは？', '足利尊氏', '足利義満', '源義経', '楠木正成'],
+    ['歴史', '「枕草子」の作者は？', '清少納言', '紫式部', '吉田兼好', '鴨長明'],
+    ['歴史', '1964年に夏のオリンピックが開かれた日本の都市は？', '東京', '大阪', '札幌', '長野'],
+    ['社会', '2024年発行の新しい一万円札の肖像は？', '渋沢栄一', '福沢諭吉', '津田梅子', '北里柴三郎'],
+    ['社会', '2024年発行の新しい千円札の肖像は？', '北里柴三郎', '野口英世', '夏目漱石', '樋口一葉'],
+    ['社会', '日本の国鳥は？', 'キジ', 'タンチョウ', 'トキ', 'ウグイス'],
+    ['社会', '「こどもの日」は何月何日？', '5月5日', '3月3日', '7月7日', '11月15日'],
+    ['社会', '日本でいちばん人口が多い都道府県は？', '東京都', '神奈川県', '大阪府', '愛知県'],
+    ['スポーツ', 'サッカーで1チームがフィールドに出る人数は？', '11人', '9人', '10人', '12人'],
+    ['スポーツ', 'バスケットボールで1チームがコートに出る人数は？', '5人', '6人', '7人', '4人'],
+    ['スポーツ', 'テニスで0点のことを何という？', 'ラブ', 'ゼロ', 'デュース', 'オール'],
+    ['スポーツ', 'オリンピックの五輪マークに使われていない色は？', '紫', '青', '黄', '緑'],
+    ['スポーツ', 'バレーボールで1チームがコートに出る人数は？', '6人', '5人', '7人', '9人'],
+    ['遊び', '将棋で、はじめに1人がいちばん多く持っている駒は？', '歩兵', '香車', '金将', '桂馬'],
+    ['遊び', 'チェスで、はじめに1人がいちばん多く持っている駒は？', 'ポーン', 'ナイト', 'ビショップ', 'ルーク'],
+    ['遊び', 'トランプはジョーカーを除くと全部で何枚？', '52枚', '48枚', '54枚', '50枚'],
+    ['ことば', '短歌は全部で何音？', '31音', '17音', '21音', '36音'],
+    ['ことば', '「いろはにほへと」の次に続くのは？', 'ちりぬるを', 'わかよたれそ', 'つねならむ', 'うゐのおくやま'],
+    ['ことば', '英語で「火曜日」は？', 'Tuesday', 'Thursday', 'Wednesday', 'Monday'],
+    ['ことば', '英語で「8月」は？', 'August', 'April', 'October', 'June'],
+    ['芸術', '「モナ・リザ」を描いたのは？', 'レオナルド・ダ・ヴィンチ', 'ミケランジェロ', 'ラファエロ', 'ボッティチェリ'],
+    ['芸術', '「ひまわり」の連作で知られる画家は？', 'ゴッホ', 'モネ', 'ピカソ', 'セザンヌ'],
+    ['芸術', 'ふつうのピアノの鍵盤は何鍵？', '88鍵', '76鍵', '61鍵', '96鍵'],
+    ['芸術', 'ベートーヴェン「第九」の終楽章で歌われる歌は？', '歓喜の歌', '運命', '英雄', '田園'],
+    ['建物', '東京スカイツリーの高さは？', '634m', '333m', '555m', '828m'],
+    ['建物', '東京タワーの高さは？', '333m', '634m', '300m', '381m'],
+    ['建物', 'エッフェル塔がある都市は？', 'パリ', 'ロンドン', 'ローマ', 'ベルリン'],
+    ['生きもの', 'ジャイアントパンダの主食は？', '竹や笹', '果物', '魚', '木の実'],
+    ['生きもの', 'コアラがおもに食べる葉は？', 'ユーカリ', '笹', 'クワ', 'ヤシ'],
+  ];
+  const ROUNDS = 10, LIMIT = 12000, REVEAL = 4500;
+
+  const $ = id => document.getElementById(id);
+  const esc = Lobby.esc;
+  let room = null, lobby = null, offState = null, tick = null, shown = { key: null };
+
+  const shuffle = a => { a = a.slice(); for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
+
+  function freshState(r) {
+    const order = shuffle([...BANK.keys()]).slice(0, ROUNDS);
+    const scores = {}; r.playerIds().forEach(id => scores[id] = 0);
+    const now = r.now();
+    return { phase: 'question', round: 0, order, perm: shuffle([0, 1, 2, 3]), qStart: now + 1500, deadline: now + 1500 + LIMIT, scores, gained: null, answers: null };
+  }
+
+  lobby = Lobby.mount({
+    el: $('lobby'), game: 'quiz', title: '早押しクイズバトル',
+    lead: '全員の画面に同じ問題が出ます。早く正解するほど高得点。10 問勝負で一番を決めよう。',
+    rules: ['1 問の制限時間は 12 秒', '正解すると 500 点 ＋ 早さボーナス（最大 500 点）', '答えを選べるのは 1 回だけ'],
+    min: 2, max: 10,
+    async setup(r) { await r.setState(freshState(r)); },
+    onStart(r) { room = r; $('lobbyWrap').hidden = true; $('game').hidden = false; offState = r.onState(render); tick = setInterval(loop, 150); },
+    onStop() { if (offState) offState(); clearInterval(tick); $('game').hidden = true; $('lobbyWrap').hidden = false; shown.key = null; },
+  });
+
+  // ---------- host logic (re-entrant from state) ----------
+  let hostBusy = false;
+  async function hostStep() {
+    const s = room.state; if (!s || hostBusy) return;
+    const now = room.now();
+    const ids = room.playerIds();
+    hostBusy = true;
+    try {
+      if (s.phase === 'question') {
+        const ans = s.answers || {};
+        const answered = ids.filter(id => ans[id] && ans[id].r === s.round).length;
+        if (now >= s.deadline || (ids.length && answered >= ids.length)) {
+          const q = BANK[s.order[s.round]];
+          const correctPos = s.perm.indexOf(0);
+          const gained = {}; const scores = { ...(s.scores || {}) };
+          for (const id of ids) {
+            const a = ans[id]; let g = 0;
+            if (a && a.r === s.round && a.c === correctPos) {
+              const el = Math.max(0, Math.min(LIMIT, a.t - s.qStart));
+              g = 500 + Math.round(500 * (1 - el / LIMIT));
+            }
+            gained[id] = g; scores[id] = (scores[id] || 0) + g;
+          }
+          await room.updateState({ phase: 'reveal', gained, scores, revealUntil: now + REVEAL });
+        }
+      } else if (s.phase === 'reveal' && now >= s.revealUntil) {
+        if (s.round + 1 >= s.order.length) await room.updateState({ phase: 'result' });
+        else await room.updateState({ phase: 'question', round: s.round + 1, perm: shuffle([0, 1, 2, 3]), qStart: now + 800, deadline: now + 800 + LIMIT, answers: null, gained: null });
+      }
+    } finally { hostBusy = false; }
+  }
+
+  function loop() {
+    if (!room || !room.state) return;
+    if (room.isHost()) hostStep();
+    const s = room.state;
+    if (s.phase === 'question') {
+      const now = room.now();
+      const left = Math.max(0, s.deadline - Math.max(now, s.qStart));
+      $('timerFill').style.transform = `scaleX(${left / LIMIT})`;
+      $('timer').classList.toggle('low', left < 3000);
+      if (now < s.qStart) $('status').textContent = 'よーい…';
+      else if (shown.waitingStart) { shown.waitingStart = false; render(room.state); }
+    }
+  }
+
+  // ---------- rendering ----------
+  function rankRows(s, withPlus) {
+    const ids = Object.keys(s.scores || {}).filter(id => room.players[id]);
+    ids.sort((a, b) => (s.scores[b] || 0) - (s.scores[a] || 0));
+    let prev = null, pos = 0;
+    return ids.map((id, i) => {
+      const sc = s.scores[id] || 0; if (sc !== prev) { pos = i + 1; prev = sc; }
+      const p = room.players[id]; const plus = withPlus && s.gained ? s.gained[id] || 0 : null;
+      return `<div class="rank ${id === room.uid ? 'me' : ''}"><span class="pos">${pos}</span><i style="background:${p.color}"></i><span>${esc(p.name)}</span><span class="plus">${plus ? '+' + plus : ''}</span><span>${sc} 点</span></div>`;
+    }).join('');
+  }
+
+  function render(s) {
+    if (!s || !room) return;
+    const me = room.uid;
+    $('myscore').textContent = `${(s.scores && s.scores[me]) || 0} 点`;
+    const inResult = s.phase === 'result';
+    $('result').hidden = !inResult;
+    ['qView', 'choices', 'status', 'gain', 'timer'].forEach(id => $(id).hidden = inResult);
+    $('qnum').hidden = inResult;
+    if (inResult) {
+      $('board').hidden = true;
+      const ids = Object.keys(s.scores || {}).filter(id => room.players[id]).sort((a, b) => s.scores[b] - s.scores[a]);
+      const top = ids[0] && room.players[ids[0]];
+      $('winner').textContent = top ? `優勝は ${top.name} さん！` : '結果';
+      $('finalBoard').innerHTML = rankRows(s, false);
+      $('hostCtl').hidden = !room.isHost(); $('waitHost').hidden = room.isHost();
+      return;
+    }
+    const q = BANK[s.order[s.round]];
+    const opts = [q[2], q[3], q[4], q[5]];
+    $('qnum').textContent = `第 ${s.round + 1} 問 / ${s.order.length}`;
+    $('cat').textContent = q[0]; $('qtext').textContent = q[1];
+    const key = s.round + ':' + s.phase;
+    const myAns = s.answers && s.answers[me] && s.answers[me].r === s.round ? s.answers[me] : null;
+    const waiting = room.now() < s.qStart;
+    shown.waitingStart = waiting;
+    if (shown.key !== key) {
+      shown.key = key;
+      $('choices').innerHTML = s.perm.map((src, pos) => `<button class="choice" type="button" data-i="${pos}" data-pos="${pos}"><b>${'ABCD'[pos]}</b><span>${esc(opts[src])}</span></button>`).join('');
+      $('choices').querySelectorAll('.choice').forEach(b => b.addEventListener('click', () => answer(+b.dataset.pos)));
+    }
+    const btns = [...$('choices').children];
+    const ans = s.answers || {};
+    const ids = room.playerIds();
+    if (s.phase === 'question') {
+      $('choices').classList.toggle('locked', !!myAns); $('choices').classList.remove('reveal');
+      btns.forEach((b, i) => { b.disabled = !!myAns || waiting; b.classList.toggle('picked', !!myAns && myAns.c === i); b.classList.remove('correct'); const c = b.querySelector('.count'); if (c) c.remove(); });
+      const n = ids.filter(id => ans[id] && ans[id].r === s.round).length;
+      $('status').textContent = waiting ? 'よーい…' : myAns ? `回答しました（${n} / ${ids.length} 人）` : `${n} / ${ids.length} 人が回答`;
+      $('gain').textContent = ''; $('gain').className = 'gain';
+      $('board').hidden = true;
+    } else if (s.phase === 'reveal') {
+      const correctPos = s.perm.indexOf(0);
+      $('choices').classList.add('reveal'); $('choices').classList.remove('locked');
+      btns.forEach((b, i) => {
+        b.disabled = true; b.classList.toggle('correct', i === correctPos); b.classList.toggle('picked', !!myAns && myAns.c === i);
+        const cnt = ids.filter(id => ans[id] && ans[id].r === s.round && ans[id].c === i).length;
+        let c = b.querySelector('.count'); if (!c) { c = document.createElement('span'); c.className = 'count'; b.appendChild(c); } c.textContent = `${cnt} 人`;
+      });
+      const g = s.gained ? s.gained[me] || 0 : 0;
+      $('gain').textContent = g ? `正解！ +${g}` : myAns ? 'ざんねん…' : '時間切れ';
+      $('gain').className = 'gain ' + (g ? 'ok' : 'ng');
+      $('status').textContent = `正解は ${'ABCD'[correctPos]}「${opts[0]}」`;
+      $('timerFill').style.transform = 'scaleX(0)';
+      $('board').hidden = false; $('board').innerHTML = rankRows(s, true);
+    }
+  }
+
+  async function answer(pos) {
+    const s = room.state;
+    if (!s || s.phase !== 'question' || room.now() < s.qStart) return;
+    if (s.answers && s.answers[room.uid] && s.answers[room.uid].r === s.round) return;
+    await room.updateState({ ['answers/' + room.uid]: { r: s.round, c: pos, t: room.now() } });
+  }
+
+  $('againBtn').addEventListener('click', async () => { if (room.isHost()) { shown.key = null; await room.setState(freshState(room)); } });
+  $('backBtn').addEventListener('click', () => lobby.endGame());
+})();
+</script>
+</body></html>

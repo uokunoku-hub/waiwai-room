@@ -1,0 +1,672 @@
+<!doctype html>
+<html lang="ja"><head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<title>人狼ゲーム｜ワイワイルーム</title>
+<meta name="description" content="4〜10人で遊べるオンライン人狼ゲーム。それぞれのiPad・スマホから部屋番号で集まって、司会なしで無料で遊べます。">
+<meta name="theme-color" content="#eef1fb">
+<meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes">
+<link rel="icon" href="../../icon.svg" type="image/svg+xml"><link rel="apple-touch-icon" href="../../apple-touch-icon.png"><link rel="manifest" href="../../manifest.webmanifest">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Mochiy+Pop+One&family=Zen+Kaku+Gothic+New:wght@400;700&display=swap">
+<link rel="stylesheet" href="../../shared/ui.css?v=2">
+<style>
+/* ---- themes ---- */
+body.night {
+  --bg: #0d1230; --bg-dot: #1a2150; --card: #171e45; --ink: #e9ecff; --muted: #9ba4d6; --line: #2b3470;
+  --primary: #6b8cff; color-scheme: dark;
+}
+html:has(body.night) { background: #0d1230; }
+body.night .btn.ghost { color: var(--ink); }
+body.night input[type=text] { background: #10163a; color: var(--ink); border-color: var(--line); }
+
+/* ---- lobby extras ---- */
+.jset { display: grid; gap: 10px; padding: 14px; border-radius: 14px; background: #f4f6fd; }
+.jset .seg { display: inline-flex; gap: 6px; flex-wrap: wrap; }
+.seg button { font: inherit; font-weight: 700; font-size: 15px; padding: 6px 14px; border-radius: 999px; border: 2px solid var(--line); background: #fff; color: var(--ink); cursor: pointer; touch-action: manipulation; }
+.seg button.on { background: var(--ink); color: #fff; border-color: var(--ink); }
+.seg button:disabled { cursor: default; }
+.seg button:disabled:not(.on) { opacity: .5; }
+.comp { display: flex; flex-wrap: wrap; gap: 6px; }
+.rtag { display: inline-flex; align-items: center; gap: 4px; font-size: 13px; font-weight: 700; padding: 2px 10px; border-radius: 999px; background: #e8ecfb; color: #2b3470; white-space: nowrap; }
+.rtag.wolf, .rtag.madman { background: #ffe1e4; color: #b0182a; }
+.rtag.seer { background: #ece2ff; color: #5a2fb3; }
+.rtag.knight { background: #dff3ff; color: #0b5f8a; }
+.rtag.medium { background: #e1f7ee; color: #11724f; }
+
+/* ---- game layout ---- */
+#game { min-height: 100vh; min-height: 100dvh; }
+.jg { max-width: 1180px; margin: 0 auto; padding: calc(10px + env(safe-area-inset-top, 0px)) max(12px, env(safe-area-inset-right, 0px)) calc(16px + env(safe-area-inset-bottom, 0px)) max(12px, env(safe-area-inset-left, 0px)); display: grid; gap: 12px; }
+.jh { position: sticky; top: 0; z-index: 10; display: flex; align-items: center; gap: 12px; background: var(--card); border-radius: 16px; padding: 10px 14px; box-shadow: 0 6px 20px rgba(0,0,0,.08); }
+.jh-l { display: grid; line-height: 1.2; min-width: 0; flex: 1; }
+.jday { font-size: 12px; color: var(--muted); font-weight: 700; }
+.jphase { font-family: var(--font-display); font-size: 20px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.jtimer { font-family: var(--font-display); font-size: 26px; font-variant-numeric: tabular-nums; min-width: 72px; text-align: center; }
+.jtimer.low { color: var(--hot); }
+.rolebtn { font: inherit; font-weight: 700; font-size: 14px; border: 0; border-radius: 999px; padding: 8px 14px; background: var(--ink); color: var(--card); cursor: pointer; touch-action: manipulation; white-space: nowrap; }
+.peek { position: fixed; z-index: 30; top: calc(74px + env(safe-area-inset-top, 0px)); right: max(12px, env(safe-area-inset-right, 0px)); width: min(360px, calc(100vw - 24px)); background: var(--card); color: var(--ink); border-radius: 16px; padding: 16px; box-shadow: 0 16px 40px rgba(0,0,0,.25); display: grid; gap: 8px; }
+.jmain { display: grid; gap: 12px; grid-template-columns: 1fr; align-items: start; }
+@media (min-width: 900px) { .jmain { grid-template-columns: minmax(0, 1.25fr) minmax(320px, .9fr); } }
+.side { display: grid; gap: 12px; }
+.panel { background: var(--card); border-radius: 16px; padding: 16px; display: grid; gap: 12px; box-shadow: 0 1px 0 var(--line), 0 10px 30px rgba(0,0,0,.05); }
+.stage { background: var(--card); border-radius: 20px; padding: 20px; display: grid; gap: 16px; box-shadow: 0 1px 0 var(--line), 0 10px 30px rgba(0,0,0,.06); min-height: 280px; align-content: start; }
+.hero { display: grid; gap: 6px; text-align: center; justify-items: center; }
+.kicker { font-size: 13px; font-weight: 700; letter-spacing: .12em; color: var(--muted); }
+.hero h2 { font-size: clamp(24px, 5vw, 34px); }
+.big-msg { font-family: var(--font-display); font-size: clamp(22px, 5vw, 32px); line-height: 1.4; text-align: center; }
+.center { text-align: center; justify-items: center; }
+
+/* role card */
+.rcard { font: inherit; color: inherit; border: 0; padding: 0; background: none; cursor: pointer; justify-self: center; width: min(320px, 100%); aspect-ratio: 5 / 6.4; perspective: 1000px; touch-action: manipulation; }
+.rcard-in { position: relative; width: 100%; height: 100%; transition: transform .5s ease; transform-style: preserve-3d; }
+.rcard.open .rcard-in { transform: rotateY(180deg); }
+.rside { position: absolute; inset: 0; border-radius: 22px; backface-visibility: hidden; -webkit-backface-visibility: hidden; display: grid; place-items: center; padding: 20px; text-align: center; }
+.rback { background: repeating-linear-gradient(45deg, #2a2f6b 0 14px, #232860 14px 28px); color: #fff; box-shadow: 0 14px 30px rgba(0,0,0,.25); font-family: var(--font-display); font-size: 20px; }
+.rback span { background: rgba(0,0,0,.35); padding: 10px 18px; border-radius: 999px; }
+.rface { background: #fffdf6; color: #1b1f3a; transform: rotateY(180deg); box-shadow: 0 14px 30px rgba(0,0,0,.25); align-content: center; gap: 10px; }
+.rface .rname { font-family: var(--font-display); font-size: 40px; }
+.rface.wolf .rname, .rface.madman .rname { color: #d01c33; }
+.rface .rteam { font-size: 13px; font-weight: 700; color: #646b8c; }
+.rface p { font-size: 14px; line-height: 1.6; }
+.rmark { width: 64px; height: 64px; }
+.rinfo { display: grid; gap: 6px; }
+.rinfo .rn { font-family: var(--font-display); font-size: 24px; }
+.res { font-size: 14px; padding: 6px 10px; border-radius: 10px; background: rgba(120,130,200,.12); }
+.res b.w { color: var(--hot); }
+
+/* target buttons */
+.targets { display: grid; gap: 10px; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); }
+.tbtn { font: inherit; font-weight: 700; font-size: 16px; color: var(--ink); background: transparent; border: 2px solid var(--line); border-radius: 14px; padding: 12px; cursor: pointer; display: grid; gap: 4px; justify-items: center; text-align: center; touch-action: manipulation; min-height: 64px; }
+.tbtn:hover:not(:disabled) { border-color: var(--primary); }
+.tbtn.on { border-color: var(--hot); background: rgba(255,77,94,.12); }
+.tbtn:disabled { opacity: .4; cursor: default; }
+.tbtn .sub { font-size: 12px; color: var(--muted); font-weight: 700; }
+.dot { width: 14px; height: 14px; border-radius: 50%; display: inline-block; flex: none; }
+
+/* players */
+.plist { display: grid; gap: 6px; }
+.pl { display: flex; align-items: center; gap: 8px; padding: 6px 10px; border-radius: 12px; font-weight: 700; font-size: 15px; background: rgba(120,130,200,.08); }
+.pl .nm { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pl.dead .nm { text-decoration: line-through; color: var(--muted); }
+.pl.me { box-shadow: inset 0 0 0 2px var(--ink); }
+.pl .st { font-size: 12px; color: var(--muted); }
+.pl .st.ok { color: var(--ok); }
+.pl .st.dd { color: var(--hot); }
+
+/* chat */
+.ctabs { display: flex; gap: 6px; flex-wrap: wrap; }
+.ctabs button { font: inherit; font-size: 13px; font-weight: 700; padding: 5px 12px; border-radius: 999px; border: 0; background: rgba(120,130,200,.14); color: var(--ink); cursor: pointer; }
+.ctabs button.on { background: var(--ink); color: var(--card); }
+.ctabs button.wolf.on { background: #c3162b; color: #fff; }
+.ctabs button.dead.on { background: #5b6573; color: #fff; }
+.clog { height: 240px; overflow-y: auto; display: flex; flex-direction: column; gap: 6px; padding: 4px; overscroll-behavior: contain; }
+.msg { font-size: 14px; line-height: 1.5; }
+.msg b { margin-right: 6px; }
+.msg.mine { opacity: .95; }
+.cform { display: flex; gap: 8px; }
+.cform input { font-size: 16px !important; padding: 8px 12px !important; }
+.cform .btn { padding: 8px 16px; flex: none; }
+.glog { display: grid; gap: 4px; font-size: 13px; color: var(--muted); max-height: 200px; overflow-y: auto; }
+
+/* vote table */
+.vtable { display: grid; gap: 6px; }
+.vrow { display: flex; align-items: center; gap: 8px; font-weight: 700; flex-wrap: wrap; }
+.vrow .arrow { color: var(--muted); }
+.tally { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; }
+.tally span { background: rgba(120,130,200,.12); border-radius: 999px; padding: 4px 12px; font-weight: 700; }
+.banner { border-radius: 18px; padding: 22px; text-align: center; color: #fff; display: grid; gap: 6px; }
+.banner.village { background: linear-gradient(135deg, #3d7bff, #1fbf8f); }
+.banner.wolf { background: linear-gradient(135deg, #7a0f22, #ff4d5e); }
+.banner h2 { font-size: clamp(26px, 6vw, 40px); }
+.moon { width: 84px; height: 84px; border-radius: 50%; background: #fff6cf; box-shadow: 0 0 40px 10px rgba(255,240,170,.35); position: relative; justify-self: center; }
+.moon::after { content: ""; position: absolute; width: 70px; height: 70px; border-radius: 50%; background: var(--card); top: -8px; left: 26px; }
+.sun { width: 84px; height: 84px; border-radius: 50%; background: radial-gradient(circle, #ffd25a 55%, #ffb020 56%); box-shadow: 0 0 40px 8px rgba(255,176,32,.35); justify-self: center; }
+.actions { display: flex; gap: 10px; flex-wrap: wrap; justify-content: center; }
+.note { font-size: 13px; color: var(--muted); text-align: center; }
+@media (max-width: 520px) { .stage { padding: 16px; } .jphase { font-size: 17px; } .jtimer { font-size: 22px; min-width: 60px; } .clog { height: 200px; } }
+@media (prefers-reduced-motion: reduce) { .rcard-in { transition: none; } }
+</style>
+</head><body>
+<div class="wrap" id="lobbyWrap"><div class="topbar"><a class="home" href="../../">← ワイワイルーム</a></div><div id="lobby"></div></div>
+<div id="game" hidden>
+  <div class="jg">
+    <header class="jh">
+      <div class="jh-l"><span class="jday" id="jDay"></span><span class="jphase" id="jPhase"></span></div>
+      <div class="jtimer" id="jTimer" aria-live="off"></div>
+      <button class="rolebtn" id="jRoleBtn" type="button">役職を見る</button>
+    </header>
+    <div class="peek" id="jPeek" hidden></div>
+    <div class="jmain">
+      <section class="stage" id="jStage" aria-live="polite"></section>
+      <div class="side">
+        <div class="panel" id="jChatBox">
+          <div class="ctabs" id="jTabs"></div>
+          <div class="clog" id="jChatLog"></div>
+          <form class="cform" id="jChatForm" autocomplete="off"><input type="text" id="jChatIn" maxlength="100" placeholder="メッセージ" aria-label="チャット"><button class="btn" type="submit">送信</button></form>
+          <div class="small muted" id="jChatNote"></div>
+        </div>
+        <div class="panel"><h3>プレイヤー</h3><div class="plist" id="jPlayers"></div></div>
+        <div class="panel"><h3>できごと</h3><div class="glog" id="jLog"></div></div>
+      </div>
+    </div>
+  </div>
+</div>
+<script src="../../shared/config.js?v=2"></script><script src="../../shared/net.js?v=2"></script><script src="../../shared/lobby.js?v=2"></script>
+<script>
+(function () {
+  'use strict';
+  const esc = Lobby.esc;
+  const $ = id => document.getElementById(id);
+  const clone = v => (v == null ? null : JSON.parse(JSON.stringify(v)));
+  const shuffle = a => { for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
+  const pick = a => a[Math.floor(Math.random() * a.length)];
+
+  // seconds
+  const T = { reveal: 60, night: 90, nightMin: 8, morning: 7, vote: 60, exec: 10, tie: 7 };
+  const TALK = [120, 180, 300];
+
+  const ROLE_ORDER = ['wolf', 'madman', 'seer', 'knight', 'medium', 'villager'];
+  const ROLES = {
+    wolf: { name: '人狼', team: 'wolf', desc: '夜に仲間と相談して、人間を1人おそいます。昼は人間のふりをしましょう。人狼の数が人間と同じ以上になれば勝ちです。' },
+    madman: { name: '狂人', team: 'wolf', desc: '人間ですが人狼の味方です。人狼が勝てばあなたも勝ち。誰が人狼かは知りません。占われても「人間」と出ます。' },
+    seer: { name: '占い師', team: 'village', desc: '毎晩1人を占い、その人が人狼かどうかを知ることができます。' },
+    knight: { name: '騎士', team: 'village', desc: '毎晩、自分以外の1人を人狼のおそいから守ります。2晩続けて同じ人は守れません。' },
+    medium: { name: '霊媒師', team: 'village', desc: 'その日に処刑された人が人狼だったかどうかを、夜に知ることができます。' },
+    villager: { name: '村人', team: 'village', desc: '特別な力はありません。話し合いと推理で人狼を見つけ出しましょう。' },
+  };
+  const TEAM = { village: '村人陣営', wolf: '人狼陣営' };
+
+  function composition(n) {
+    const c = { wolf: 1, madman: 0, seer: 1, knight: 0, medium: 0, villager: 0 };
+    if (n >= 6) c.knight = 1;
+    if (n >= 7) { c.wolf = 2; c.madman = 1; }
+    if (n >= 9) c.medium = 1;
+    c.villager = Math.max(0, n - (c.wolf + c.madman + c.seer + c.knight + c.medium));
+    return c;
+  }
+  const compHtml = c => ROLE_ORDER.filter(r => c[r]).map(r => `<span class="rtag ${r}">${ROLES[r].name} ${c[r]}</span>`).join('');
+
+  const RULES = [
+    '人狼・占い師・騎士・村人など、ランダムに配られた役職で遊びます（7人から狂人、9人から霊媒師が入ります）。',
+    '最初の夜はありません。占い師には「人狼ではない人」のおつげが1つ届きます。',
+    '昼は話し合い、そのあと全員で投票して1人を処刑。同数なら同数の人たちで決選投票、それでも同数ならその中からランダムで処刑します。',
+    '夜は人狼が1人をおそい、占い師が占い、騎士が1人を守ります。人狼どうしで相手が一致しないときは多い方（同数ならランダム）になります。',
+    '人狼が全員いなくなれば村人陣営の勝ち。人狼の数が人間と同じ以上になれば人狼陣営の勝ちです。',
+  ];
+
+  // ---------- state helpers ----------
+  const aliveIds = S => (S.order || []).filter(u => (S.alive || {})[u]);
+  const roleOf = (S, u) => (((S.secret || {})[u]) || {}).role || '';
+  const nameOf = (S, u) => esc((((S.names || {})[u]) || {}).name || '？');
+  const colorOf = (S, u) => (((S.names || {})[u]) || {}).color || '#999';
+  const who = (S, u) => `<span class="dot" style="background:${colorOf(S, u)}"></span>${nameOf(S, u)}`;
+  function addLog(S, text, now) { S.logN = (S.logN || 0) + 1; S.log = S.log || {}; S.log['l' + String(S.logN).padStart(4, '0')] = { t: now, text }; const ks = Object.keys(S.log).sort(); while (ks.length > 80) delete S.log[ks.shift()]; }
+  function addRes(S, u, r) { const s = S.secret[u]; s.res = s.res || {}; s.res['r' + Object.keys(s.res).length] = r; }
+  function winner(S) {
+    const al = aliveIds(S); const w = al.filter(u => roleOf(S, u) === 'wolf').length;
+    if (w === 0) return 'village';
+    if (w >= al.length - w) return 'wolf';
+    return null;
+  }
+  const plain = (S, u) => (((S.names || {})[u]) || {}).name || '？';
+
+  // ---------- host logic ----------
+  function newGame(room) {
+    const ids = room.playerIds();
+    const c = composition(ids.length);
+    const roles = []; for (const r of ROLE_ORDER) for (let i = 0; i < c[r]; i++) roles.push(r);
+    shuffle(roles);
+    const now = room.now();
+    const talk = TALK.includes(((room.meta || {}).opts || {}).talk) ? room.meta.opts.talk : 180;
+    const S = { v: 'jinro', gid: Math.random().toString(36).slice(2, 10), seq: 1, phase: 'reveal', day: 1, phaseAt: now, deadline: now + T.reveal * 1000,
+      order: ids, names: {}, alive: {}, secret: {}, comp: c, opts: { talk }, logN: 0, log: {}, chat: {} };
+    ids.forEach((u, i) => { const p = room.players[u] || {}; S.names[u] = { name: p.name || '？', color: p.color || '#999' }; S.alive[u] = true; S.secret[u] = { role: roles[i] }; });
+    const seer = ids.find(u => S.secret[u].role === 'seer');
+    const whites = ids.filter(u => u !== seer && S.secret[u].role !== 'wolf');
+    if (seer && whites.length) addRes(S, seer, { t: pick(whites), wolf: false, d: 0, k: 'oracle' });
+    addLog(S, `ゲーム開始（${ids.length}人）。役職カードを確認してください。`, now);
+    return S;
+  }
+
+  function setPhase(S, phase, now, sec) { S.phase = phase; S.phaseAt = now; S.deadline = sec ? now + sec * 1000 : 0; }
+  function startDay(S, now) {
+    setPhase(S, 'day', now, S.opts.talk); S.skip = {}; S.votes = {}; S.cand = null; S.round = 1; S.exec = null;
+    addLog(S, `${S.day}日目の昼。話し合いを始めましょう。`, now);
+  }
+  function startVote(S, now, round, cand) {
+    setPhase(S, 'vote', now, T.vote); S.votes = {}; S.round = round; S.cand = cand || null; S.skip = {};
+  }
+  function startNight(S, now) {
+    setPhase(S, 'night', now, T.night); S.acts = {}; S.exec = null; S.votes = {}; S.cand = null;
+    const med = aliveIds(S).find(u => roleOf(S, u) === 'medium');
+    if (med && S.lastExec) addRes(S, med, { t: S.lastExec, wolf: roleOf(S, S.lastExec) === 'wolf', d: S.day, k: 'medium' });
+    S.lastExec = null;
+    addLog(S, `${S.day}日目の夜になりました。`, now);
+  }
+  function finish(S, now, win) {
+    setPhase(S, 'end', now, 0); S.result = { win };
+    addLog(S, win === 'village' ? '人狼は全滅しました。村人陣営の勝利！' : '人狼が村を支配しました。人狼陣営の勝利！', now);
+  }
+  function wolfState(S) {
+    const wolves = aliveIds(S).filter(u => roleOf(S, u) === 'wolf'); const acts = S.acts || {};
+    const valid = t => t && S.alive[t] && roleOf(S, t) !== 'wolf';
+    const picks = wolves.map(w => acts[w]).filter(valid);
+    const agreed = wolves.length > 0 && picks.length === wolves.length && picks.every(p => p === picks[0]);
+    return { wolves, picks, agreed };
+  }
+  function nightTargets(S, u) {
+    const r = roleOf(S, u); const al = aliveIds(S);
+    if (r === 'wolf') return al.filter(t => roleOf(S, t) !== 'wolf');
+    if (r === 'seer') return al.filter(t => t !== u);
+    if (r === 'knight') { const prev = S.secret[u].prev; return al.filter(t => t !== u && t !== prev); }
+    return [];
+  }
+  function nightDone(S) {
+    const acts = S.acts || {};
+    for (const u of aliveIds(S)) {
+      const r = roleOf(S, u);
+      if (r === 'wolf' && !wolfState(S).agreed) return false;
+      if ((r === 'seer' || r === 'knight') && !acts[u] && nightTargets(S, u).length) return false;
+    }
+    return true;
+  }
+  function resolveNight(S, now) {
+    const { picks, wolves } = wolfState(S); const acts = S.acts || {};
+    let target = null;
+    if (wolves.length) {
+      if (picks.length) {
+        const cnt = {}; picks.forEach(p => cnt[p] = (cnt[p] || 0) + 1);
+        const max = Math.max(...Object.values(cnt));
+        target = pick(Object.keys(cnt).filter(k => cnt[k] === max));
+      } else {
+        const pool = aliveIds(S).filter(t => roleOf(S, t) !== 'wolf');
+        if (pool.length) target = pick(pool);
+      }
+    }
+    const knight = aliveIds(S).find(u => roleOf(S, u) === 'knight');
+    let guard = null;
+    if (knight) { guard = acts[knight] || null; S.secret[knight].prev = guard; }
+    const victim = target && target !== guard ? target : null;
+    if (victim) S.alive[victim] = false;
+    S.day += 1;
+    S.morning = { victim: victim || '', guarded: !!(target && target === guard) };
+    setPhase(S, 'morning', now, T.morning);
+    addLog(S, victim ? `${S.day}日目の朝。${plain(S, victim)}さんが無残な姿で見つかりました。` : `${S.day}日目の朝。昨夜は誰も犠牲になりませんでした。`, now);
+  }
+  function tally(S) {
+    const al = aliveIds(S); const cand = (S.cand || al).filter(u => S.alive[u]); const votes = S.votes || {};
+    const cnt = {};
+    for (const u of al) { const t = votes[u]; if (t && t !== u && cand.includes(t)) cnt[t] = (cnt[t] || 0) + 1; }
+    const max = Math.max(0, ...Object.values(cnt));
+    const top = max ? cand.filter(u => cnt[u] === max) : cand.slice();
+    return { cnt, top, cand };
+  }
+  function voteDone(S) {
+    const { cand } = tally(S); const votes = S.votes || {};
+    return aliveIds(S).every(u => { const ok = cand.filter(t => t !== u); return !ok.length || (votes[u] && ok.includes(votes[u])); });
+  }
+  function resolveVote(S, now) {
+    const { cnt, top } = tally(S); const votes = {};
+    for (const u of aliveIds(S)) if ((S.votes || {})[u]) votes[u] = S.votes[u];
+    const key = `${S.day}-${S.round}`;
+    const lines = Object.keys(votes).map(u => `${plain(S, u)}→${plain(S, votes[u])}`).join('、') || '投票なし';
+    S.hist = S.hist || {};
+    if (!top.length) {
+      S.exec = { type: 'none', votes, cnt, round: S.round };
+      setPhase(S, 'exec', now, T.exec); addLog(S, `${S.day}日目の投票：${lines}。処刑はありませんでした。`, now);
+    } else if (top.length > 1 && S.round === 1) {
+      S.exec = { type: 'tie', votes, cnt, top, round: 1 };
+      setPhase(S, 'exec', now, T.tie); addLog(S, `${S.day}日目の投票：${lines}。同数のため決選投票です。`, now);
+    } else {
+      const ex = top.length > 1 ? pick(top) : top[0];
+      S.exec = { type: 'exec', uid: ex, votes, cnt, top, round: S.round, random: top.length > 1 };
+      S.alive[ex] = false; S.lastExec = ex;
+      setPhase(S, 'exec', now, T.exec);
+      addLog(S, `${S.day}日目の${S.round === 2 ? '決選' : ''}投票：${lines}。${top.length > 1 ? '同数のためランダムで' : ''}${plain(S, ex)}さんが処刑されました。`, now);
+    }
+    S.hist[key] = { day: S.day, round: S.round, votes, ex: (S.exec && S.exec.uid) || '' };
+    S.votes = {};
+  }
+
+  function stepOnce(S, now) {
+    if (S.phase === 'end') return;
+    if (['reveal', 'day', 'vote', 'night'].includes(S.phase)) { const w = winner(S); if (w) { finish(S, now, w); return; } }
+    const due = S.deadline && now >= S.deadline;
+    switch (S.phase) {
+      case 'reveal':
+        if (due || aliveIds(S).every(u => (S.ready || {})[u])) startDay(S, now);
+        break;
+      case 'day': {
+        const n = aliveIds(S).length; const sk = aliveIds(S).filter(u => (S.skip || {})[u]).length;
+        if (due || sk * 2 > n) { addLog(S, '話し合いが終わりました。投票の時間です。', now); startVote(S, now, 1, null); }
+        break;
+      }
+      case 'vote':
+        if (due || voteDone(S)) resolveVote(S, now);
+        break;
+      case 'exec':
+        if (due) {
+          if (S.exec && S.exec.type === 'tie') { startVote(S, now, 2, S.exec.top.filter(u => S.alive[u])); break; }
+          const w = winner(S); if (w) finish(S, now, w); else startNight(S, now);
+        }
+        break;
+      case 'night':
+        if (nightDone(S)) { if (!S.doneAt) S.doneAt = now; } else S.doneAt = 0;
+        if (due || (S.doneAt && now - S.phaseAt >= T.nightMin * 1000 && now - S.doneAt >= 5000)) { S.doneAt = 0; resolveNight(S, now); }
+        break;
+      case 'morning':
+        if (due) { const w = winner(S); if (w) finish(S, now, w); else startDay(S, now); }
+        break;
+    }
+  }
+  function step(S, now) { for (let i = 0; i < 6; i++) { const p = S.phase + S.round + S.day; stepOnce(S, now); if (S.phase + S.round + S.day === p) break; } }
+
+  function handle(S, ev, key, now) {
+    const u = ev.from; const d = ev.data || {};
+    if (!(S.order || []).includes(u)) return;
+    const alive = !!S.alive[u]; const r = roleOf(S, u);
+    if (ev.type === 'chat') {
+      const text = String(d.text || '').trim().slice(0, 100); if (!text) return;
+      const ch = d.ch; let ok = false;
+      if (ch === 'day') ok = alive && S.phase !== 'night' && S.phase !== 'reveal' || S.phase === 'end';
+      else if (ch === 'wolf') ok = r === 'wolf' && (alive || S.phase === 'end');
+      else if (ch === 'dead') ok = !alive || S.phase === 'end';
+      if (!ok) return;
+      S.chat = S.chat || {}; S.chat[key] = { from: u, ch, text, t: ev.t || now };
+      const ks = Object.keys(S.chat).sort((a, b) => S.chat[a].t - S.chat[b].t); while (ks.length > 150) delete S.chat[ks.shift()];
+      return;
+    }
+    if ((ev.t || 0) < (S.phaseAt || 0) || !alive) return;
+    if (ev.type === 'ready' && S.phase === 'reveal') { S.ready = S.ready || {}; S.ready[u] = true; }
+    else if (ev.type === 'skip' && S.phase === 'day') { S.skip = S.skip || {}; if (d.on) S.skip[u] = true; else delete S.skip[u]; }
+    else if (ev.type === 'vote' && S.phase === 'vote') {
+      const { cand } = tally(S);
+      if (d.target !== u && cand.includes(d.target)) { S.votes = S.votes || {}; S.votes[u] = d.target; }
+    } else if (ev.type === 'act' && S.phase === 'night') {
+      S.acts = S.acts || {};
+      if (!nightTargets(S, u).includes(d.target)) return;
+      if (r === 'seer') { if (S.acts[u]) return; S.acts[u] = d.target; addRes(S, u, { t: d.target, wolf: roleOf(S, d.target) === 'wolf', d: S.day, k: 'seer' }); }
+      else if (r === 'wolf' || r === 'knight') S.acts[u] = d.target;
+    }
+  }
+  function checkLeft(S, now) {
+    for (const u of aliveIds(S)) if (!room.players[u]) { S.alive[u] = false; addLog(S, `${plain(S, u)}さんが部屋を出たため、死亡あつかいになりました。`, now); }
+  }
+
+  // ---------- runtime ----------
+  let room = null, lobby = null, inGame = false, attached = null, hostLast = null;
+  const pending = new Map();
+  let ui = { flipped: false, tab: null, peek: false, lastChat: 0, sentReady: false };
+
+  function cur() { const s = room.state; if (hostLast && s && hostLast.gid === s.gid && hostLast.seq > (s.seq || 0)) return clone(hostLast); return clone(s); }
+  function commit(S) { S.seq = (S.seq || 0) + 1; hostLast = clone(S); room.setState(S); }
+  function hostRun() {
+    if (!room || !inGame || !room.isHost()) return;
+    const S = cur(); if (!S || S.v !== 'jinro') return;
+    const before = JSON.stringify(S); const now = room.now();
+    for (const [k, ev] of pending) { pending.delete(k); room.removeEvent(k); try { handle(S, ev, k, now); } catch (e) { console.error(e); } }
+    checkLeft(S, now); step(S, now);
+    if (JSON.stringify(S) !== before) commit(S);
+  }
+  const send = (type, data) => room && room.send(type, data || null);
+
+  // ---------- rendering ----------
+  function roleBlock(S, u, full) {
+    const r = roleOf(S, u); if (!r) return '<p class="muted">観戦中です。</p>';
+    const R = ROLES[r]; const sec = S.secret[u] || {}; let extra = '';
+    if (r === 'wolf') {
+      const mates = (S.order || []).filter(x => x !== u && roleOf(S, x) === 'wolf');
+      extra += `<div class="res">${mates.length ? '仲間の人狼：' + mates.map(m => who(S, m) + (S.alive[m] ? '' : '（死亡）')).join('、') : 'この村の人狼はあなた1人です。'}</div>`;
+    }
+    const res = sec.res || {};
+    for (const k of Object.keys(res).sort((a, b) => +a.slice(1) - +b.slice(1))) {
+      const x = res[k]; const lbl = x.k === 'oracle' ? '初日のおつげ' : x.k === 'medium' ? `${x.d}日目の処刑者` : `${x.d}日目の夜の占い`;
+      extra += `<div class="res">${lbl}：${who(S, x.t)} は <b class="${x.wolf ? 'w' : ''}">${x.wolf ? '人狼' : '人間'}</b></div>`;
+    }
+    if (r === 'knight' && sec.prev) extra += `<div class="res">前の夜に守った人：${who(S, sec.prev)}（今夜は守れません）</div>`;
+    if (full === 'extra') return extra;
+    return `<div class="rinfo"><span class="small muted">${TEAM[R.team]}</span><span class="rn" style="${R.team === 'wolf' ? 'color:var(--hot)' : ''}">${R.name}</span>${full ? `<p class="small">${R.desc}</p>` : ''}${extra}</div>`;
+  }
+
+  function phaseTitle(S) {
+    switch (S.phase) {
+      case 'reveal': return ['ゲーム開始', '役職の確認'];
+      case 'day': return [`${S.day}日目`, '昼の話し合い'];
+      case 'vote': return [`${S.day}日目`, S.round === 2 ? '決選投票' : '投票'];
+      case 'exec': return [`${S.day}日目`, '投票結果'];
+      case 'night': return [`${S.day}日目`, '夜'];
+      case 'morning': return [`${S.day}日目`, '朝'];
+      case 'end': return ['ゲーム終了', S.result && S.result.win === 'wolf' ? '人狼陣営の勝利' : '村人陣営の勝利'];
+    }
+    return ['', ''];
+  }
+
+  function stageHtml(S) {
+    const me = room.uid; const inG = (S.order || []).includes(me); const alive = !!(S.alive || {})[me];
+    const r = roleOf(S, me); const seeAll = (inG && !alive) || S.phase === 'end';
+    const host = room.isHost();
+    switch (S.phase) {
+      case 'reveal': {
+        if (!inG) return `<div class="hero"><h2>役職を配っています</h2></div>`;
+        const R = ROLES[r]; const ready = !!(S.ready || {})[me] || ui.sentReady;
+        const n = aliveIds(S).filter(u => (S.ready || {})[u]).length;
+        return `<div class="hero"><span class="kicker">ROLE</span><h2>役職カードを確認しよう</h2><p class="muted small">周りの人に見られないように、タップしてめくってください。もう一度タップすると伏せます。</p></div>
+          <button class="rcard ${ui.flipped ? 'open' : ''}" type="button" data-flip aria-label="役職カード"><div class="rcard-in">
+            <div class="rside rback"><span>タップしてめくる</span></div>
+            <div class="rside rface ${r}">${ui.flipped ? `<span class="rteam">${TEAM[R.team]}</span><span class="rname">${R.name}</span><p>${R.desc}</p>${roleBlock(S, me, 'extra')}` : ''}</div>
+          </div></button>
+          <div class="actions"><button class="btn big" type="button" data-ready ${ready ? 'disabled' : ''}>${ready ? '確認しました' : '確認した'}</button></div>
+          <p class="note">確認済み ${n} / ${aliveIds(S).length} 人 ・ 全員がそろうか時間になると1日目の昼が始まります</p>`;
+      }
+      case 'day': {
+        const al = aliveIds(S); const sk = al.filter(u => (S.skip || {})[u]).length; const need = Math.floor(al.length / 2) + 1;
+        const mine = !!(S.skip || {})[me];
+        return `<div class="sun"></div><div class="hero"><span class="kicker">DAY ${S.day}</span><h2>話し合いの時間</h2>
+          <p class="muted">人狼だと思う人を探しましょう。時間になるか、生きている人の過半数が「議論を終える」を押すと投票に進みます。</p></div>
+          ${alive ? `<div class="actions"><button class="btn ${mine ? 'ghost' : ''} big" type="button" data-skip="${mine ? 0 : 1}">${mine ? '議論を終えるを取り消す' : '議論を終える'}</button></div>` : `<p class="note">あなたは死亡しています。霊界チャットで死者どうし話せます。</p>`}
+          <p class="note">議論を終える：${sk} / ${need} 人</p>`;
+      }
+      case 'vote': {
+        const { cand } = tally(S); const my = (S.votes || {})[me]; const al = aliveIds(S);
+        const voted = al.filter(u => (S.votes || {})[u]).length;
+        let body;
+        if (!alive) body = `<p class="note">あなたは死亡しているので投票できません。</p>`;
+        else body = `<div class="targets">${cand.filter(u => u !== me).map(u => `<button class="tbtn ${my === u ? 'on' : ''}" type="button" data-vote="${u}"><span>${who(S, u)}</span>${my === u ? '<span class="sub">投票中</span>' : ''}</button>`).join('')}</div>
+          <p class="note">${my ? `${nameOf(S, my)}さんに投票しました。全員が投票するまで変更できます。` : '処刑したい人をタップしてください。'}</p>`;
+        return `<div class="hero"><span class="kicker">VOTE</span><h2>${S.round === 2 ? '決選投票' : '投票'}</h2>
+          <p class="muted">${S.round === 2 ? '同数だった人の中から選びます。また同数ならランダムで処刑されます。' : '最も票が多かった人が処刑されます。'}</p></div>${body}
+          <p class="note">投票済み ${voted} / ${al.length} 人</p>`;
+      }
+      case 'exec': {
+        const X = S.exec || {}; const votes = X.votes || {}; const cnt = X.cnt || {};
+        const rows = Object.keys(votes).map(u => `<div class="vrow">${who(S, u)}<span class="arrow">→</span>${who(S, votes[u])}</div>`).join('') || '<p class="note">誰も投票しませんでした</p>';
+        const tl = Object.keys(cnt).sort((a, b) => cnt[b] - cnt[a]).map(u => `<span>${nameOf(S, u)} ${cnt[u]}票</span>`).join('');
+        let head;
+        if (X.type === 'tie') head = `<div class="big-msg">同数です！</div><p class="muted center">${(X.top || []).map(u => nameOf(S, u)).join('・')} で決選投票を行います。</p>`;
+        else if (X.type === 'exec') head = `<div class="big-msg">${who(S, X.uid)}さんが<br>処刑されました</div>${X.random ? '<p class="note">決選投票でも同数だったため、ランダムで決まりました。</p>' : ''}${seeAll ? `<p class="note">（${nameOf(S, X.uid)}さんの役職：${ROLES[roleOf(S, X.uid)].name}）</p>` : ''}`;
+        else head = `<div class="big-msg">処刑はありませんでした</div>`;
+        return `<div class="hero"><span class="kicker">RESULT</span></div>${head}<div class="tally">${tl}</div><div class="panel" style="box-shadow:none;background:rgba(120,130,200,.08)"><h3>だれがだれに投票したか</h3><div class="vtable">${rows}</div></div>`;
+      }
+      case 'night': {
+        let body = '';
+        const acts = S.acts || {};
+        if (alive) {
+          const tg = nightTargets(S, me);
+          if (r === 'wolf') {
+            const ws = wolfState(S);
+            body = `<p class="center">今夜おそう相手を選んでください。${ws.wolves.length > 1 ? '仲間と同じ相手を選ぶと決定します。人狼チャットで相談しましょう。' : ''}</p>
+              <div class="targets">${tg.map(t => { const by = ws.wolves.filter(w => acts[w] === t); return `<button class="tbtn ${acts[me] === t ? 'on' : ''}" type="button" data-act="${t}"><span>${who(S, t)}</span>${by.length ? `<span class="sub">${by.map(w => w === me ? 'あなた' : nameOf(S, w)).join('・')}が選択</span>` : ''}</button>`; }).join('')}</div>
+              <p class="note">${ws.agreed ? '相手が決まりました。朝を待ちましょう。' : '時間切れのときは、選ばれた数が多い人（同数ならランダム）がおそわれます。'}</p>`;
+          } else if (r === 'seer') {
+            const res = acts[me] ? Object.values((S.secret[me] || {}).res || {}).find(x => x.k === 'seer' && x.d === S.day) : null;
+            body = res ? `<div class="big-msg">${who(S, res.t)}さんは<br><span style="color:${res.wolf ? 'var(--hot)' : 'var(--ok)'}">${res.wolf ? '人狼' : '人間'}</span>でした</div><p class="note">朝を待ちましょう。</p>`
+              : `<p class="center">占う人を選んでください。</p><div class="targets">${tg.map(t => `<button class="tbtn" type="button" data-act="${t}"><span>${who(S, t)}</span></button>`).join('')}</div>`;
+          } else if (r === 'knight') {
+            const prev = (S.secret[me] || {}).prev;
+            body = `<p class="center">今夜守る人を選んでください。</p><div class="targets">${aliveIds(S).filter(t => t !== me).map(t => `<button class="tbtn ${acts[me] === t ? 'on' : ''}" type="button" data-act="${t}" ${t === prev ? 'disabled' : ''}><span>${who(S, t)}</span>${t === prev ? '<span class="sub">前の夜に守った</span>' : acts[me] === t ? '<span class="sub">守っています</span>' : ''}</button>`).join('')}</div>
+              <p class="note">${acts[me] ? '朝まで変更できます。' : ''}</p>`;
+          } else {
+            const med = r === 'medium' ? Object.values((S.secret[me] || {}).res || {}).find(x => x.k === 'medium' && x.d === S.day) : null;
+            body = med ? `<div class="big-msg">処刑された${who(S, med.t)}さんは<br><span style="color:${med.wolf ? 'var(--hot)' : 'var(--ok)'}">${med.wolf ? '人狼' : '人間'}</span>でした</div>`
+              : `<p class="big-msg" style="font-size:20px">あなたは眠っています…</p><p class="note">朝になるのを待ちましょう。夜のあいだは全体チャットは使えません。</p>`;
+          }
+        } else if (inG) {
+          const ws = wolfState(S); const al = aliveIds(S);
+          const line = (u, lbl) => `<div class="vrow">${who(S, u)}<span class="rtag ${roleOf(S, u)}">${lbl}</span><span class="arrow">→</span>${acts[u] ? who(S, acts[u]) : '<span class="muted">選択中…</span>'}</div>`;
+          body = `<p class="note">あなたは死亡しています。夜の行動がすべて見えます。</p><div class="vtable">${ws.wolves.map(w => line(w, '人狼')).join('')}${al.filter(u => roleOf(S, u) === 'seer').map(u => line(u, '占い')).join('')}${al.filter(u => roleOf(S, u) === 'knight').map(u => line(u, '護衛')).join('')}</div>`;
+        }
+        return `<div class="moon"></div><div class="hero"><span class="kicker">NIGHT</span><h2>夜になりました</h2></div>${body}`;
+      }
+      case 'morning': {
+        const M = S.morning || {};
+        return `<div class="sun"></div><div class="hero"><span class="kicker">MORNING</span><h2>${S.day}日目の朝です</h2></div>
+          <div class="big-msg">${M.victim ? `昨夜、${who(S, M.victim)}さんが<br>無残な姿で見つかりました` : '昨夜は誰も<br>犠牲になりませんでした'}</div>
+          ${seeAll && M.victim ? `<p class="note">（${nameOf(S, M.victim)}さんの役職：${ROLES[roleOf(S, M.victim)].name}）</p>` : ''}
+          ${M.victim === me ? '<p class="note">あなたは人狼におそわれてしまいました。これからは霊界チャットで話せます。</p>' : ''}`;
+      }
+      case 'end': {
+        const win = (S.result || {}).win || 'village'; const myTeam = r ? ROLES[r].team : '';
+        const list = (S.order || []).map(u => `<div class="pl ${S.alive[u] ? '' : 'dead'} ${u === me ? 'me' : ''}"><span class="dot" style="background:${colorOf(S, u)}"></span><span class="nm">${nameOf(S, u)}</span><span class="rtag ${roleOf(S, u)}">${(ROLES[roleOf(S, u)] || {}).name || '?'}</span><span class="st ${S.alive[u] ? 'ok' : 'dd'}">${S.alive[u] ? '生存' : '死亡'}</span></div>`).join('');
+        return `<div class="banner ${win}"><span class="kicker" style="color:#fff">${myTeam ? (myTeam === win ? 'あなたの勝ち！' : 'あなたの負け…') : 'GAME SET'}</span><h2>${TEAM[win]}の勝利</h2><p>${win === 'village' ? 'すべての人狼を退治しました。' : '人狼が村を支配しました。'}</p></div>
+          <h3>みんなの役職</h3><div class="plist">${list}</div>
+          ${host ? `<div class="actions"><button class="btn big" type="button" data-host="again">もう一戦</button><button class="btn ghost big" type="button" data-host="lobby">部屋にもどる</button></div>` : '<p class="note">ホストの操作を待っています。</p>'}`;
+      }
+    }
+    return '';
+  }
+
+  function playersHtml(S) {
+    const me = room.uid; const inG = (S.order || []).includes(me);
+    const seeAll = (inG && !S.alive[me]) || S.phase === 'end';
+    return (S.order || []).map(u => {
+      const alive = S.alive[u]; let tag = '';
+      if (seeAll) { const r = roleOf(S, u); if (r) tag = `<span class="rtag ${r}">${ROLES[r].name}</span>`; }
+      let st = alive ? '' : '<span class="st dd">死亡</span>';
+      if (alive && S.phase === 'vote' && (S.votes || {})[u]) st = '<span class="st ok">投票済み</span>';
+      if (alive && S.phase === 'reveal' && (S.ready || {})[u]) st = '<span class="st ok">確認済み</span>';
+      if (alive && S.phase === 'day' && (S.skip || {})[u]) st = '<span class="st ok">議論終了OK</span>';
+      if (!room.players[u] && S.phase !== 'end') st = '<span class="st dd">退出</span>';
+      return `<div class="pl ${alive ? '' : 'dead'} ${u === me ? 'me' : ''}"><span class="dot" style="background:${colorOf(S, u)}"></span><span class="nm">${nameOf(S, u)}${u === me ? '（あなた）' : ''}</span>${tag}${st}</div>`;
+    }).join('');
+  }
+
+  function chatChannels(S) {
+    const me = room.uid; const inG = (S.order || []).includes(me); const alive = !!S.alive[me]; const r = roleOf(S, me); const end = S.phase === 'end';
+    const seeAll = (inG && !alive) || end;
+    const chs = [{ id: 'day', label: '全体', can: (alive && S.phase !== 'night' && S.phase !== 'reveal') || end }];
+    if (r === 'wolf' || seeAll) chs.push({ id: 'wolf', label: '人狼', can: r === 'wolf' && (alive || end) });
+    if (seeAll) chs.push({ id: 'dead', label: '霊界', can: true });
+    return chs;
+  }
+  function renderChat(S) {
+    const chs = chatChannels(S); const me = room.uid; const alive = !!S.alive[me];
+    const pk = S.gid + S.phase + S.day;
+    if (ui.pk !== pk) { ui.pk = pk; ui.tab = null; if (S.phase === 'night' && chs.find(c => c.id === 'wolf' && c.can)) ui.tab = 'wolf'; }
+    if (!ui.tab || !chs.find(c => c.id === ui.tab)) ui.tab = (chs.find(c => c.id === 'dead') && S.phase !== 'end') ? 'dead' : 'day';
+    $('jTabs').innerHTML = chs.length > 1 ? chs.map(c => `<button type="button" class="${c.id} ${c.id === ui.tab ? 'on' : ''}" data-tab="${c.id}">${c.label}</button>`).join('') : '<h3>チャット</h3>';
+    const ch = chs.find(c => c.id === ui.tab);
+    const msgs = Object.values(S.chat || {}).filter(m => m.ch === ui.tab).sort((a, b) => a.t - b.t);
+    const log = $('jChatLog'); const atBottom = log.scrollHeight - log.scrollTop - log.clientHeight < 40;
+    const html = msgs.map(m => `<div class="msg ${m.from === me ? 'mine' : ''}"><b style="color:${colorOf(S, m.from)}">${nameOf(S, m.from)}</b>${esc(m.text)}</div>`).join('') || `<p class="small muted">${ui.tab === 'wolf' ? '人狼どうしだけのチャットです。' : ui.tab === 'dead' ? '死んだ人どうしだけのチャットです。生きている人には見えません。' : 'まだメッセージはありません。'}</p>`;
+    if (log.dataset.h !== html) { log.innerHTML = html; log.dataset.h = html; if (atBottom || msgs.length !== ui.lastChat) log.scrollTop = log.scrollHeight; ui.lastChat = msgs.length; }
+    const can = ch && ch.can;
+    $('jChatIn').disabled = !can; $('jChatForm').querySelector('button').disabled = !can;
+    $('jChatIn').placeholder = can ? (ui.tab === 'wolf' ? '人狼チャット' : ui.tab === 'dead' ? '霊界チャット' : 'メッセージ') : '今は書きこめません';
+    $('jChatNote').textContent = !can ? (ui.tab === 'day' ? (alive ? '夜のあいだは全体チャットは使えません。' : '死亡したので全体チャットには書きこめません。') : '') : '';
+  }
+
+  function render() {
+    const S = room && room.state;
+    if (!S || S.v !== 'jinro') { $('jStage').innerHTML = '<div class="hero"><h2>準備中…</h2></div>'; return; }
+    document.body.classList.toggle('night', S.phase === 'night' || S.phase === 'reveal');
+    const [d, p] = phaseTitle(S); $('jDay').textContent = d; $('jPhase').textContent = p;
+    if (S.phase !== 'reveal') { ui.flipped = false; ui.sentReady = false; }
+    const sh = stageHtml(S); const st = $('jStage'); if (st.dataset.h !== sh) { st.innerHTML = sh; st.dataset.h = sh; }
+    $('jPlayers').innerHTML = playersHtml(S);
+    renderChat(S);
+    const logs = S.log || {};
+    $('jLog').innerHTML = Object.keys(logs).sort().reverse().map(k => `<div>${esc(logs[k].text)}</div>`).join('');
+    $('jRoleBtn').hidden = !roleOf(S, room.uid);
+    if (ui.peek) $('jPeek').innerHTML = roleBlock(S, room.uid, true) + '<button class="btn ghost" type="button" data-peek-close>とじる</button>';
+    tick();
+  }
+  function tick() {
+    const S = room && room.state; if (!S || S.v !== 'jinro') return;
+    const left = S.deadline ? Math.max(0, Math.ceil((S.deadline - room.now()) / 1000)) : null;
+    const el = $('jTimer');
+    el.textContent = left == null ? '' : `${Math.floor(left / 60)}:${String(left % 60).padStart(2, '0')}`;
+    el.classList.toggle('low', left != null && left <= 10 && S.phase !== 'morning' && S.phase !== 'exec');
+  }
+
+  // ---------- events ----------
+  $('jStage').addEventListener('click', e => {
+    const b = e.target.closest('button'); if (!b || b.disabled) return;
+    if (b.hasAttribute('data-flip')) { ui.flipped = !ui.flipped; render(); return; }
+    if (b.hasAttribute('data-ready')) { ui.sentReady = true; send('ready'); render(); return; }
+    if (b.dataset.skip != null) { send('skip', { on: b.dataset.skip === '1' }); return; }
+    if (b.dataset.vote) { send('vote', { target: b.dataset.vote }); return; }
+    if (b.dataset.act) { send('act', { target: b.dataset.act }); return; }
+    if (b.dataset.host === 'again' && room.isHost()) {
+      if (room.playerIds().length < 4) { lobby.toast('4人以上必要です'); return; }
+      hostLast = null; room.clearEvents(); pending.clear(); room.setState(newGame(room)); return;
+    }
+    if (b.dataset.host === 'lobby' && room.isHost()) { lobby.endGame(); return; }
+  });
+  $('jTabs').addEventListener('click', e => { const b = e.target.closest('[data-tab]'); if (!b) return; ui.tab = b.dataset.tab; render(); });
+  $('jChatForm').addEventListener('submit', e => {
+    e.preventDefault(); const t = $('jChatIn').value.trim(); if (!t) return;
+    send('chat', { ch: ui.tab, text: t }); $('jChatIn').value = '';
+  });
+  let peekT;
+  $('jRoleBtn').addEventListener('click', () => { ui.peek = !ui.peek; $('jPeek').hidden = !ui.peek; render(); clearTimeout(peekT); if (ui.peek) peekT = setTimeout(() => { ui.peek = false; $('jPeek').hidden = true; }, 6000); });
+  $('jPeek').addEventListener('click', e => { if (e.target.closest('[data-peek-close]')) { ui.peek = false; $('jPeek').hidden = true; } });
+
+  function attach(r) {
+    if (attached === r) return; attached = r;
+    r.onState(() => { if (inGame) { render(); hostRun(); } });
+    r.onEvent((ev, k) => { pending.set(k, ev); for (const [kk, e] of pending) if (r.now() - (e.t || 0) > 600000) pending.delete(kk); hostRun(); });
+    r.onPlayers(() => { if (inGame) { render(); hostRun(); } });
+  }
+  setInterval(() => { if (inGame) { tick(); hostRun(); } }, 400);
+
+  // ---------- lobby settings (in waiting room) ----------
+  function mountSettings() {
+    const card = document.getElementById('lb-room'); if (!card || document.getElementById('jSet')) return;
+    const box = document.createElement('div'); box.className = 'jset'; box.id = 'jSet';
+    const startRow = document.getElementById('lb-start').parentElement; card.insertBefore(box, startRow);
+    box.addEventListener('click', e => {
+      const b = e.target.closest('[data-talk]'); if (!b || !lobby.room || !lobby.room.isHost()) return;
+      lobby.room.updateMeta({ opts: { talk: +b.dataset.talk } });
+    });
+  }
+  function renderSettings() {
+    const r = lobby.room; const box = document.getElementById('jSet'); if (!r || !box) return;
+    const n = r.playerIds().length; const talk = (((r.meta || {}).opts || {}).talk) || 180; const host = r.isHost();
+    box.innerHTML = `<div class="row"><b>議論時間</b><span class="seg">${TALK.map(t => `<button type="button" data-talk="${t}" class="${t === talk ? 'on' : ''}" ${host ? '' : 'disabled'}>${t / 60}分</button>`).join('')}</span></div>
+      <div style="display:grid;gap:6px"><b>${n}人のときの役職</b><div class="comp">${n >= 3 ? compHtml(composition(Math.max(n, 4))) : ''}</div>${n < 4 ? '<span class="small muted">4人から遊べます（4人の構成を表示中）</span>' : ''}</div>`;
+  }
+  let setRoom = null;
+  setInterval(() => {
+    if (!lobby) return; mountSettings();
+    if (lobby.room && lobby.room !== setRoom) { setRoom = lobby.room; setRoom.onMeta(renderSettings); setRoom.onPlayers(renderSettings); }
+  }, 300);
+
+  lobby = Lobby.mount({
+    el: $('lobby'), game: 'jinro', title: '人狼ゲーム',
+    lead: '村にまぎれこんだ人狼を、話し合いと投票で見つけ出そう。司会はいりません。自分の端末で役職を確認して遊びます。',
+    rules: RULES, min: 4, max: 10,
+    async setup(r) { hostLast = null; pending.clear(); await r.clearEvents(); await r.setState(newGame(r)); },
+    onStart(r, lb) {
+      room = r; inGame = true; ui = { flipped: false, tab: null, peek: false, lastChat: 0, sentReady: false };
+      $('lobbyWrap').hidden = true; $('game').hidden = false; window.scrollTo(0, 0);
+      attach(r); render(); hostRun();
+    },
+    onStop() {
+      inGame = false; $('game').hidden = true; $('lobbyWrap').hidden = false; $('jPeek').hidden = true;
+      document.body.classList.remove('night');
+    },
+  });
+  window.JINRO = { composition, winner, tally, newGame, step, handle, get room() { return room; } };
+})();
+</script>
+</body></html>
